@@ -149,6 +149,27 @@
    ],
    "start_total": 8.281147861807629,
    "by": "builder"
+  },
+  "5.1": {
+   "status": "done",
+   "builder": 0,
+   "lead": 1,
+   "fails": 0,
+   "credits": 1.2382379834162514,
+   "log": [
+    {
+     "at": "2026-12-31 03:25",
+     "kind": "start",
+     "text": "lead"
+    },
+    {
+     "at": "2026-12-31 03:26",
+     "kind": "pass",
+     "text": "uv run ruff check tests/reference"
+    }
+   ],
+   "start_total": 16.603254063200662,
+   "by": "lead"
   }
  },
  "issues": [
