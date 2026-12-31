@@ -259,7 +259,7 @@
    "builder": 1,
    "lead": 0,
    "fails": 4,
-   "credits": 19.24473365439469,
+   "credits": 19.902894593034826,
    "log": [
     {
      "at": "2026-12-31 03:49",
@@ -320,9 +320,19 @@
      "at": "2026-12-31 12:45",
      "kind": "fail",
      "text": "the session ended without recording a result"
+    },
+    {
+     "at": "2026-12-31 12:45",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 12:54",
+     "kind": "infra",
+     "text": "stopped by the owner, not a failure: continue from the files as they are"
     }
    ],
-   "start_total": 42.90524545140962,
+   "start_total": 47.72506494195688,
    "by": "builder"
   }
  },
@@ -434,8 +444,8 @@
  "approvals": {},
  "budgets": {},
  "retunes": [],
- "infra_row": 0,
- "pause_until": 0,
+ "infra_row": 1,
+ "pause_until": 1798718643.5462341,
  "finished": [
   true,
   true,

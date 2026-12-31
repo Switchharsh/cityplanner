@@ -2,16 +2,16 @@
 
 Written by `scripts/gate.py`. Do not edit.
 
-Credits used: 47.5. Hard stop at 480.
+Credits used: 48.4. Hard stop at 400.
 
-- Stage 1: 9/10 tasks, tasks used 43.8, stops at 180 total, not approved
-- Stage 2: 0/8 tasks, tasks used 0.0, stops at 320 total, not approved
-- Stage 3: 0/2 tasks, tasks used 0.0, stops at 450 total, not approved
-- Stage 4: 0/5 tasks, tasks used 0.0, stops at 450 total, not approved
+- Stage 1: 9/10 tasks, tasks used 44.4, stops at 180 total, not approved
+- Stage 2: 0/8 tasks, tasks used 0.0, stops at 300 total, not approved
+- Stage 3: 0/2 tasks, tasks used 0.0, stops at 380 total, not approved
+- Stage 4: 0/5 tasks, tasks used 0.0, stops at 380 total, not approved
 
 Running: nothing
 
-Can start now: 6 (builder)
+Can start now: nothing
 
 ## Open issues
 
