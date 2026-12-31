@@ -53,4 +53,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "scripts"]
+pythonpath = ["."]
 addopts = "-p no:cacheprovider"

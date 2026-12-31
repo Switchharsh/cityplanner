@@ -140,6 +140,24 @@ Numbered D1, D2, ... Numbers are never reused.
 - The S-Bahn is part of every network, including the baseline. Candidates within `interchange_radius_m` of an S-Bahn station merge into it.
 - Zone pairs with no road route get zero car share. There are 1847 such pairs with trips, carrying 58.4 of 375,169 peak trips. Their car time is inf, and `shares_and_perceived_time` gives an unavailable mode weight 0.
 
+## D26. Evolution loop choices (task 8.2)
+
+- Random generators: the whole initial population uses `default_rng([seed, 0])`, because `initial_population` takes one generator for its 10% greedy share. Child `i` of generation `g >= 1` uses `default_rng([seed, g, i])` for selection, crossover, mutation and any fresh random network.
+- Ranking is a stable sort by `(fitness, genome_hash)`. Elites are the first `elites` of that order. A tournament draws `tournament` distinct members of the selection pool without replacement and takes the best ranked. A second parent is drawn only when crossover happens.
+- The champion is first set at generation 1, from generations 0 and 1 together. After that it changes on any strict improvement, and each change writes `champions/gen-NNNNN.json`.
+- Stagnation counts generations since the champion last improved by at least `finish_tol` relative to the champion fitness at the previous counted improvement. Smaller improvements still update the champion but do not reset the counter.
+- Stagnation reset: when the counter after a generation equals `stagnation_reset`, the next generation leaves the worst `round(reset_fraction * population)` parents out of selection, and its last that many places are fresh `random_network`s. This keeps one fitness call per generation. Equality means one reset per stagnation period.
+- `finished` is set when the counter reaches `finish_after`. With `finish_after = 5` and constant fitness the run stops at generation 6.
+- Fitness is cached in memory by `genome_hash`. On resume the cache is rebuilt from the saved population only, so some networks may be evaluated again. That costs time but does not change results, as long as the fitness function is deterministic.
+- `state.json` also stores the evolution settings, budget, line limit, the champion, the stagnation counter and its reference fitness. Resume refuses on any difference in these or in either hash. On resume, history lines past the saved generation (left by a crash between the history append and the state write) are dropped. State and champion files are written to a temp file and renamed. History is appended one line per generation.
+- History lines contain `generation`, `champion_fitness`, `best_fitness`, `median_fitness`, `stagnation` and `reset`. They have no timings and no evaluation counts, so a resumed run's history equals an uninterrupted run's.
+
+## D27. `metro evolve` pipeline (task 8.2)
+
+- The baseline car times come from one full baseline run in the parent process. They are cached as `run_dir/baseline_car.npy`, with `baseline_car.json` holding the config and snapshot hashes. If the hashes differ, the baseline is recomputed. Workers load the frozen car times from that file.
+- With `--population` below 160, elites keep the design share: `max(1, round(population * 8 / 160))`. Tournament size and the other settings stay at the design values.
+- `pool.map` with chunksize `max(1, batch // (4 * workers))` returns results in input order.
+
 ## Later
 
 - Nothing recorded yet.
