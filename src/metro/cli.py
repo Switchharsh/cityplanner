@@ -1,6 +1,6 @@
 """Command-line entry point for the metro evolver.
 
-`fetch` is implemented. Every other subcommand is a placeholder until its stage is built.
+`fetch` and `build` are implemented. Other subcommands are placeholders.
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from metro import fetch
+from metro import fetch, snapshot
 
 COMMANDS: tuple[str, ...] = (
     "fetch",
@@ -35,5 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "fetch":
         return fetch.run_default()
+    if args.command == "build":
+        return snapshot.run_default()
     print(f"metro {args.command}: not implemented", file=sys.stderr)
     return 2

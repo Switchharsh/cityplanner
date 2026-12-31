@@ -49,6 +49,57 @@ Numbered D1, D2, ... Numbers are never reused.
 
 - HDX package `kontur-population-germany` (verified id, licence `cc-by`, CC BY 4.0). The download is the `.gpkg.gz` resource with the newest `last_modified`: `kontur_population_DE_20261201.gpkg.gz`, 26,683,529 bytes. Raw files live in `data/raw/munich/`, which is git-ignored, so the file is not committed.
 
+## D11. Zones and population (stage 3, task 3.2)
+
+- Zones are H3 resolution-8 cells whose centre lies in the study box and that hold population or attraction. Cells are found by a neighbour walk, so the box needs no polyfill.
+- Kontur hexagons count only when their centroid lies in the box. Each is assigned to the resolution-8 cell holding its centroid. A cell reached this way outside the box is still a zone, so totals are conserved: 1,875,846 residents in 945 zones, equal to the in-box Kontur total.
+- Kontur population is read from the GeoPackage (the file is gunzipped to a temporary directory and removed afterwards). Its CRS comes from `gpkg_spatial_ref_sys`.
+
+## D12. Attraction weights (stage 3, task 3.2)
+
+- Weights are in config key `attraction_weights` (status: assumption): office 1, shop 1, school 1, university 5, hospital 5 per feature, and 0.1 per hectare of commercial, retail or industrial land. The weights are not sourced. They are the weakest input and should be named as such on the Method page.
+- Point features use the node, or the way centre. Land area is split by intersection with each resolution-8 cell.
+- Raw attraction is scaled so its total equals productions, `trips_per_resident_peak_hour` times residents: 375,169.2 each.
+
+## D13. Candidates and water (stage 3, task 3.2)
+
+- Candidates are resolution-9 cells whose centre lies in the box. A cell is excluded when more than 50% of it is water (`natural=water` or `waterway=riverbank`). That excludes 64 of 7,098 cells, leaving 7,034.
+- Candidate edges join H3 neighbours (`grid_disk` of 1), each pair once: 20,675 edges.
+
+## D14. Road classes, speeds and direction (stage 3, task 3.2)
+
+- Class defaults are in config key `road_classes` (status: assumption). Each class gives speed (km/h), lanes and capacity per lane (vehicles per hour, per direction). Links use the `*_link` entries. Connector speed is 30 km/h with capacity 100,000 vehicles per hour per link, so connectors add no congestion.
+- `maxspeed` is read when it is a number in km/h or in mph. Other values, such as `DE:urban`, use the class default. `lanes` is read when it is a single integer.
+- Lanes are per direction. On a two-way way, OSM `lanes` is the total for both directions, so each direction takes `lanes:forward` or `lanes:backward` when present, else floor(lanes / 2), minimum 1. An odd total drops the extra middle lane, so 3 gives 1 lane each way. A one-way way uses `lanes` for its direction. A two-way way with no `lanes` tag uses the class default for each direction. The earlier rule gave each direction the full `lanes` value, which roughly doubled capacity on two-way ways.
+- `oneway=yes`/`1`/`true` is forward, `-1` is reverse, and `no`/`0`/`false` is both ways. Motorway, motorway_link and roundabout are one-way when the tag is absent.
+- Units for `metro.roads.Network`: length in metres, free-flow time in minutes, capacity in vehicles per hour, b = 0.15 and power = 4 (`bpr_b` and `bpr_power` in config).
+
+## D15. Merging degree-two nodes (stage 3, task 3.2)
+
+- A node merges only when it has exactly two neighbours and each incoming link pairs with an outgoing link to the other neighbour, with the same class, speed, lanes and capacity. Mismatched links stay separate. The merged link keeps the coordinates in order, so its length is the sum of its parts.
+- Result: 6,682 road nodes and 11,328 links, of which 97.1% of road nodes lie in the largest strongly connected component. These counts follow the per-direction lanes rule in D14. The earlier counts, 6,726 nodes and 11,416 links, came from the lanes rule that D14 replaces.
+
+## D16. Zone connectors (stage 3, task 3.2)
+
+- Each zone links to its three nearest road nodes by straight line from the zone centre. Links run both ways. Zone nodes are numbered after the road nodes. This gives 5,670 connector links.
+
+## D17. Rail lines and stations (stage 3, task 3.2)
+
+- Stations are relation members with role `stop*`, including `stop_entry_only` and `stop_exit_only`. Each variant's stops are taken in relation order. Names come from the node's `name` tag, or from the nearest named node in `osm_stops.json` within 50 m. Stops with the same name within 200 m are one station, with the smallest node id as its id.
+- Edges join consecutive stops of each variant. Edges are the union over the variants of a line, each pair once. The track distance is the shortest path along the relation's own ways, in metres, and the path is stored for display. A straight-line fallback is counted and printed. It was used 0 times. A stop not on the ways is attached by straight line, which happened 0 times.
+- Skipped stations. Some variants omit a stop that other variants of the same line serve, so their consecutive pair jumps over a station on the same track. An edge is dropped when its track path passes within 50 m of another station of that line. This drops 5 edges. Pasing to Hirschgarten on S3, S4, S6 and S8 is dropped, because Laim lies 18 m from its path. Aubing to München-Pasing on S20 is dropped, because Leienfelsstraße lies 4 m from its path. The variants that omit the stop are S3 Mammendorf => Holzkirchen (relation 1792663), S4 Geltendorf => Ebersberg (1794891), S6 Tutzing => Ebersberg (1796136), S8 Herrsching => Flughafen München (1843976) and S20 Höllriegelskreuth => Grafrath (14052077). For every other edge, no other station of its line lies within 400 m of its path. The 50 m threshold therefore separates the cases with a wide margin. After the filter, no triangle remains on any S line.
+- S7 has 8 stations in the box. Its two relations (1796424 and 1796425) each have 16 stops, and each stop has role `stop`. Eight of those stops lie south of the box edge at 48.06: Pullach (48.0589, about 120 m outside), Höllriegelskreuth, Buchenhain, Baierbrunn, Hohenschäftlarn, Ebenhausen-Schäftlarn, Icking and Wolfratshausen. The other eight, from München Hbf to Großhesselohe, are inside. No second S7 relation exists, and the parser matched both. The shortfall comes from the study box, not from a parsing bug.
+- `line.stations` is sorted by node id, so it is not travel order. Adjacency is given by `edges` only, and each edge joins two station ids. Consumers that need the order of a line must walk `edges`.
+- S-Bahn stations outside the box are dropped, and so are edges that touch them. That drops 84 stations. U-Bahn stations outside the box raise an error.
+- Counts in the box after the skip filter, as stations and edges: S1 17/16, S2 21/20, S3 19/18, S4 18/17, S5 22/21, S6 22/21, S7 8/7, S8 22/21, S20 8/7.
+- U-Bahn stations (96 unique) snap to the nearest candidate cell centre. The mean shift is 125.6 m and the maximum is 187.5 m. Stations stored as `candidate_id` and `shift_m` in rail.json.
+- S-Bahn lines S1 to S8 and S20 are all present, with no duplicate edges or names within a line.
+
+## D18. Output files (stage 3, task 3.2)
+
+- `data/munich/snapshot.json`, `rail.json` and `layers.geojson` (total 5.7 MB). Coordinates are WGS84, rounded to 5 decimals. Keys are sorted, so reruns are byte-identical. Water is simplified by 5 m. The manifest is not changed.
+- Libraries: h3 4.5.1, pyproj and shapely, added with `uv add`. Their stubs are missing, so mypy ignores those modules through `[[tool.mypy.overrides]]` in `pyproject.toml`.
+
 ## Later
 
 - Nothing recorded yet.

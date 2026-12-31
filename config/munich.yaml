@@ -62,3 +62,36 @@ parameters:
   min_station_spacing_m:
     value: 500
     status: assumption
+  bpr_b:
+    value: 0.15
+    status: assumption
+  bpr_power:
+    value: 4
+    status: assumption
+
+# Road class defaults, used when a way has no usable maxspeed or lanes tag.
+# Lanes and capacity are per direction: lanes is the count in one direction, capacity is
+# vehicles per hour per lane. Speeds in km/h.
+road_classes:
+  status: assumption
+  motorway: {speed_kmh: 100, lanes: 2, capacity_per_lane_vph: 2000}
+  motorway_link: {speed_kmh: 60, lanes: 1, capacity_per_lane_vph: 1500}
+  trunk: {speed_kmh: 70, lanes: 2, capacity_per_lane_vph: 1800}
+  trunk_link: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 1200}
+  primary: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 900}
+  primary_link: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 800}
+  secondary: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 800}
+  secondary_link: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 700}
+  tertiary: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 600}
+  tertiary_link: {speed_kmh: 30, lanes: 1, capacity_per_lane_vph: 500}
+  connector: {speed_kmh: 30, lanes: 1, capacity_per_lane_vph: 100000}
+
+# Attraction weights. Per OSM feature for points, per hectare for land use.
+attraction_weights:
+  status: assumption
+  office: 1.0
+  shop: 1.0
+  school: 1.0
+  university: 5.0
+  hospital: 5.0
+  landuse_per_ha: 0.1

@@ -108,6 +108,47 @@
    ],
    "start_total": 5.500932396782753,
    "by": "builder"
+  },
+  "3.2": {
+   "status": "done",
+   "builder": 1,
+   "lead": 0,
+   "fails": 0,
+   "credits": 7.868422935986732,
+   "log": [
+    {
+     "at": "2026-12-31 03:09",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 03:25",
+     "kind": "issue",
+     "text": "Two-way OSM lanes total was given to each direction, about doubling road capacity"
+    },
+    {
+     "at": "2026-12-31 03:25",
+     "kind": "issue",
+     "text": "S-Bahn variants omitting a stop created edges skipping a station (e.g. Pasing-Hirschgarten)"
+    },
+    {
+     "at": "2026-12-31 03:25",
+     "kind": "issue",
+     "text": "Interchange broken: S-Bahn 'M\u00fcnchen Hauptbahnhof (tief)' and U-Bahn 'Hauptbahnhof' (210 m apart) are separate stations in rail.json (also check 'M\u00fcnchen Hbf Gleis 27-36', used by S7), so rail transfers there would be impossible"
+    },
+    {
+     "at": "2026-12-31 03:25",
+     "kind": "issue",
+     "text": "Zone nodes can carry through traffic: connectors are two-way with huge capacity and assignment does not forbid passing through a zone"
+    },
+    {
+     "at": "2026-12-31 03:25",
+     "kind": "pass",
+     "text": "uv run ruff check . && uv run mypy && uv run pytest -q && uv run metro build"
+    }
+   ],
+   "start_total": 8.281147861807629,
+   "by": "builder"
   }
  },
  "issues": [
@@ -145,6 +186,36 @@
    "text": "DECISIONS.md D4-D10 are labelled 'stage 3'; task 3.1 belongs to stage 1",
    "minor": true,
    "open": true
+  },
+  {
+   "id": 6,
+   "task": "3.2",
+   "text": "Two-way OSM lanes total was given to each direction, about doubling road capacity",
+   "minor": false,
+   "open": false,
+   "evidence": "road_segments splits two-way lanes per direction (lanes:forward/backward, else half); test added; 3.2 passed"
+  },
+  {
+   "id": 7,
+   "task": "3.2",
+   "text": "S-Bahn variants omitting a stop created edges skipping a station (e.g. Pasing-Hirschgarten)",
+   "minor": false,
+   "open": false,
+   "evidence": "rail.json rebuilt, 5 skipping edges dropped, builder reports no triangles; test added; 3.2 passed"
+  },
+  {
+   "id": 8,
+   "task": "3.2",
+   "text": "Interchange broken: S-Bahn 'M\u00fcnchen Hauptbahnhof (tief)' and U-Bahn 'Hauptbahnhof' (210 m apart) are separate stations in rail.json (also check 'M\u00fcnchen Hbf Gleis 27-36', used by S7), so rail transfers there would be impossible",
+   "minor": false,
+   "open": true
+  },
+  {
+   "id": 9,
+   "task": "3.2",
+   "text": "Zone nodes can carry through traffic: connectors are two-way with huge capacity and assignment does not forbid passing through a zone",
+   "minor": true,
+   "open": true
   }
  ],
  "approvals": {},
@@ -153,6 +224,7 @@
  "infra_row": 0,
  "pause_until": 0,
  "finished": [
+  true,
   true,
   true,
   true

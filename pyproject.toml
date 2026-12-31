@@ -9,9 +9,12 @@ description = "Metro Evolver: evolve a metro network for a city and compare it w
 readme = "PROGRESS.md"
 requires-python = ">=3.12"
 dependencies = [
+    "h3>=4.5.1",
     "numpy>=2.6.0",
+    "pyproj>=3.8.0",
     "PyYAML>=6.0",
     "scipy>=1.18.1",
+    "shapely>=2.2.0",
 ]
 
 [project.scripts]
@@ -45,7 +48,7 @@ mypy_path = "src"
 exclude = ["^tests/reference/"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*"]
+module = ["scipy.*", "h3", "h3.*", "shapely", "shapely.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
