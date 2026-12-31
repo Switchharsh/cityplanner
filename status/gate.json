@@ -256,10 +256,10 @@
   },
   "6": {
    "status": "todo",
-   "builder": 1,
+   "builder": 2,
    "lead": 0,
-   "fails": 1,
-   "credits": 9.489784931343284,
+   "fails": 2,
+   "credits": 10.717083939635156,
    "log": [
     {
      "at": "2026-12-31 03:49",
@@ -270,9 +270,19 @@
      "at": "2026-12-31 05:18",
      "kind": "fail",
      "text": "the session ended without recording a result"
+    },
+    {
+     "at": "2026-12-31 05:19",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 06:48",
+     "kind": "fail",
+     "text": "the session ended without recording a result"
     }
    ],
-   "start_total": 27.3792882433665,
+   "start_total": 37.051046253980104,
    "by": "builder"
   }
  },
