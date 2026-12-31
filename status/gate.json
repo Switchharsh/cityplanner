@@ -232,6 +232,27 @@
    ],
    "start_total": 22.95724369079602,
    "by": "builder"
+  },
+  "4": {
+   "status": "done",
+   "builder": 1,
+   "lead": 0,
+   "fails": 0,
+   "credits": 1.7225729356550588,
+   "log": [
+    {
+     "at": "2026-12-31 03:44",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 03:48",
+     "kind": "pass",
+     "text": "uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q"
+    }
+   ],
+   "start_total": 25.434210584660033,
+   "by": "builder"
   }
  },
  "issues": [
@@ -324,6 +345,7 @@
  "infra_row": 0,
  "pause_until": 0,
  "finished": [
+  true,
   true,
   true,
   true,

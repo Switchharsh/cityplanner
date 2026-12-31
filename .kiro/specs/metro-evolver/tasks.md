@@ -25,7 +25,7 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
   - _Needs: 1_
   - _Requirements: 1.1 to 1.6_
 
-- [ ] 4. Implement demand
+- [x] 4. Implement demand
   - Gravity balancing, beta calibration and tests
   - _Needs: 3_
   - _Requirements: 3.1 to 3.4_

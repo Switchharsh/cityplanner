@@ -112,6 +112,17 @@ Numbered D1, D2, ... Numbers are never reused.
 - `metro validate` reads the 20 MB limit as 20,000,000 bytes, the stricter reading.
 - The 2 km U-Bahn margin is measured to the bounding box of the study box's edges in EPSG:25832, which ignores their slight curve. The smallest margin is 2,992 m.
 
+## D21. Demand detour factor as config (task 4)
+
+- `demand_detour_factor` (1.3) is a separate parameter in `config/munich.yaml`, `status: assumption`. It is not `walk_detour_factor`, though both have the value 1.3. The demand model's straight-line distance is multiplied by it, and `target_mean_trip_km` (7.0) is measured on that detoured distance.
+
+## D22. Demand solver choices (task 4)
+
+- Attractions are rescaled so their total equals the total productions. The snapshot values are rounded, so they only match approximately.
+- Balancing stops when every row total is within 1e-9 relative of its production. It raises an error after 5000 iterations.
+- Beta is found by bisection to a mean distance within 1e-4 relative of the target, which is well inside the 2% acceptance band. Beta is bracketed by doubling from 1 per km, up to 1000 per km. Balancing fails at large beta (a synthetic test case failed from about 32 per km), and that failure is reported as "cannot be bracketed".
+- Within-zone trips are zero. A zone with production needs a different zone with attraction, or the model raises an error.
+
 ## Later
 
 - Nothing recorded yet.
