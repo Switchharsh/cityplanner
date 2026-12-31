@@ -12,9 +12,9 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
   - Create `config/munich.yaml` from design section 4.5
   - _Requirements: 3.5_
 
-- [ ] 2. Write the road simulator
+- [x] 2. Write the road simulator
   - [x] 2.1 **Reference:** write the Sioux Falls, Braess and flow-conservation tests, and a cached TNTP downloader
-  - [ ] 2.2 Implement `roads.py` until they pass
+  - [x] 2.2 Implement `roads.py` until they pass
   - _Needs: 1_
   - _Requirements: 2.1 to 2.5_
 

@@ -46,6 +46,37 @@
    ],
    "start_total": 1.5570714319071313,
    "by": "lead"
+  },
+  "2.2": {
+   "status": "done",
+   "builder": 1,
+   "lead": 0,
+   "fails": 0,
+   "credits": 2.1221603404643457,
+   "log": [
+    {
+     "at": "2026-12-31 02:46",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 02:53",
+     "kind": "issue",
+     "text": "pyproject.toml now excludes tests/reference/ from mypy: it failed there (tntp not importable, strict error at tntp.py:53), so reference tests are not type-checked"
+    },
+    {
+     "at": "2026-12-31 02:53",
+     "kind": "issue",
+     "text": "DECISIONS.md D3 heading says 'stage 1, task 5' but the work is task 2.2"
+    },
+    {
+     "at": "2026-12-31 02:54",
+     "kind": "pass",
+     "text": "uv run pytest -q tests/reference/test_roads.py tests/test_roads.py && uv run pytest -q && uv run ruff check . && uv run mypy"
+    }
+   ],
+   "start_total": 3.1204369152238804,
+   "by": "builder"
   }
  },
  "issues": [
@@ -53,6 +84,20 @@
    "id": 1,
    "task": "1",
    "text": "pyproject.toml uses PROGRESS.md as the package readme; drop the readme field or point it at a real README",
+   "minor": true,
+   "open": true
+  },
+  {
+   "id": 2,
+   "task": "2.2",
+   "text": "pyproject.toml now excludes tests/reference/ from mypy: it failed there (tntp not importable, strict error at tntp.py:53), so reference tests are not type-checked",
+   "minor": true,
+   "open": true
+  },
+  {
+   "id": 3,
+   "task": "2.2",
+   "text": "DECISIONS.md D3 heading says 'stage 1, task 5' but the work is task 2.2",
    "minor": true,
    "open": true
   }
@@ -63,6 +108,7 @@
  "infra_row": 0,
  "pause_until": 0,
  "finished": [
+  true,
   true
  ],
  "active": null

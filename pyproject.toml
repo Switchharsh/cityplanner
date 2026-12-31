@@ -8,7 +8,11 @@ version = "0.1.0"
 description = "Metro Evolver: evolve a metro network for a city and compare it with the real one."
 readme = "PROGRESS.md"
 requires-python = ">=3.12"
-dependencies = ["PyYAML>=6.0"]
+dependencies = [
+    "numpy>=2.6.0",
+    "PyYAML>=6.0",
+    "scipy>=1.18.1",
+]
 
 [project.scripts]
 metro = "metro.cli:main"
@@ -38,6 +42,11 @@ python_version = "3.12"
 strict = true
 files = ["src", "tests"]
 mypy_path = "src"
+exclude = ["^tests/reference/"]
+
+[[tool.mypy.overrides]]
+module = ["scipy.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "scripts"]

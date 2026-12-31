@@ -1,1 +1,242 @@
-"""Road network for travel times. Not implemented yet."""
+"""Road network for travel times: BPR link times and user equilibrium assignment.
+
+User equilibrium is found by a conjugate-type Frank-Wolfe method with an exact line search
+(design 4.2). Every iterate is a convex combination of all-or-nothing loadings, so each
+origin-destination pair keeps its own path flow.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+import numpy.typing as npt
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
+
+FloatArray = npt.NDArray[np.float64]
+IntArray = npt.NDArray[np.int64]
+
+DEFAULT_MAX_ITERATIONS = 1000
+# Zero-time links get this floor in the routing graph so that no edge is read as absent.
+_MIN_TIME = 1e-12
+_MIN_RATIO = 1e-12
+_BISECTION_STEPS = 50
+
+
+class Network:
+    """Directed road network. Link i runs from tail[i] to head[i] with BPR parameters."""
+
+    def __init__(
+        self,
+        *,
+        n_nodes: int,
+        tail: Sequence[int],
+        head: Sequence[int],
+        capacity: Sequence[float],
+        free_flow_time: Sequence[float],
+        b: Sequence[float],
+        power: Sequence[float],
+    ) -> None:
+        if n_nodes < 1:
+            raise ValueError("n_nodes must be at least 1")
+        self.n_nodes = n_nodes
+        self.tail: IntArray = np.asarray(tail, dtype=np.int64)
+        self.head: IntArray = np.asarray(head, dtype=np.int64)
+        self.capacity: FloatArray = np.asarray(capacity, dtype=np.float64)
+        self.free_flow_time: FloatArray = np.asarray(free_flow_time, dtype=np.float64)
+        self.b: FloatArray = np.asarray(b, dtype=np.float64)
+        self.power: FloatArray = np.asarray(power, dtype=np.float64)
+        m = self.tail.shape[0]
+        for array in (self.tail, self.head, self.capacity, self.free_flow_time, self.b, self.power):
+            if array.shape != (m,):
+                raise ValueError("all link sequences must have one entry per link")
+        if np.any(self.capacity <= 0):
+            raise ValueError("capacity must be positive")
+        if np.any((self.tail < 0) | (self.tail >= n_nodes)) or np.any(
+            (self.head < 0) | (self.head >= n_nodes)
+        ):
+            raise ValueError("node id out of range")
+
+    @property
+    def n_links(self) -> int:
+        return int(self.tail.shape[0])
+
+
+@dataclass(frozen=True)
+class Assignment:
+    flows: FloatArray
+    times: FloatArray
+    gap: float
+    objective: float
+
+
+def _as_flows(network: Network, flows: npt.ArrayLike) -> FloatArray:
+    array = np.asarray(flows, dtype=np.float64)
+    if array.shape != (network.n_links,):
+        raise ValueError(f"expected {network.n_links} link flows, got shape {array.shape}")
+    return array
+
+
+def link_times(network: Network, flows: npt.ArrayLike) -> FloatArray:
+    """BPR travel time of each link: t0 * (1 + b * (v / c) ** p)."""
+    v = _as_flows(network, flows)
+    return network.free_flow_time * (1.0 + network.b * (v / network.capacity) ** network.power)
+
+
+def beckmann(network: Network, flows: npt.ArrayLike) -> float:
+    """Beckmann objective: sum over links of the integral of the link time from 0 to v."""
+    v = _as_flows(network, flows)
+    ratio = v / network.capacity
+    integral = v + network.b * v * ratio**network.power / (network.power + 1.0)
+    return float(np.sum(network.free_flow_time * integral))
+
+
+def _demand_arrays(
+    network: Network, demand: Mapping[tuple[int, int], float]
+) -> tuple[IntArray, IntArray, FloatArray]:
+    rows = [(origin, dest, float(trips)) for (origin, dest), trips in demand.items()]
+    origins = np.array([r[0] for r in rows], dtype=np.int64)
+    dests = np.array([r[1] for r in rows], dtype=np.int64)
+    trips = np.array([r[2] for r in rows], dtype=np.float64)
+    n = network.n_nodes
+    if np.any((origins < 0) | (origins >= n) | (dests < 0) | (dests >= n)):
+        raise ValueError("node id out of range in demand")
+    if np.any(trips < 0):
+        raise ValueError("negative trips in demand")
+    return origins, dests, trips
+
+
+class _Router:
+    """All-or-nothing loading with one shortest-path tree per distinct origin."""
+
+    def __init__(self, network: Network, origins: IntArray, dests: IntArray, trips: FloatArray):
+        self.n = network.n_nodes
+        self.demand_origin = origins
+        self.demand_dest = dests
+        self.demand_trips = trips
+        self.roots = np.unique(origins)
+        self.root_of_demand = np.searchsorted(self.roots, origins)
+        # Parallel links share one (tail, head) pair; the cheapest one carries the flow.
+        keys = network.tail * self.n + network.head
+        self.pair_keys, self.pair_of_link = np.unique(keys, return_inverse=True)
+        self.pair_tail = self.pair_keys // self.n
+        self.pair_head = self.pair_keys % self.n
+
+    def load(self, times: FloatArray) -> FloatArray:
+        """Return the all-or-nothing link flows at these link times, for the current demand."""
+        order = np.lexsort((times, self.pair_of_link))
+        first = np.searchsorted(self.pair_of_link[order], np.arange(len(self.pair_keys)))
+        cheapest = order[first]
+        weights = np.maximum(times[cheapest], _MIN_TIME)
+        graph = csr_matrix((weights, (self.pair_tail, self.pair_head)), shape=(self.n, self.n))
+        dist, pred = dijkstra(graph, directed=True, indices=self.roots, return_predecessors=True)
+        rows = self.root_of_demand
+        if not np.all(np.isfinite(dist[rows, self.demand_dest])):
+            raise ValueError("a demand pair cannot reach its destination")
+        flows: FloatArray = np.zeros(len(times))
+        current = self.demand_dest.copy()
+        while True:
+            active = np.flatnonzero(current != self.demand_origin)
+            if active.size == 0:
+                break
+            node = current[active]
+            prev = pred[rows[active], node].astype(np.int64)
+            pair = np.searchsorted(self.pair_keys, prev * self.n + node)
+            np.add.at(flows, cheapest[pair], self.demand_trips[active])
+            current[active] = prev
+        return flows
+
+
+def _gap(flows: FloatArray, times: FloatArray, aon: FloatArray) -> float:
+    total = float(flows @ times)
+    if total <= 0:
+        return 0.0
+    return (total - float(aon @ times)) / total
+
+
+def _derivative(network: Network, flows: FloatArray) -> FloatArray:
+    """Slope of each link time, used as the diagonal Hessian for conjugacy."""
+    ratio = np.maximum(flows / network.capacity, _MIN_RATIO)
+    slope = network.free_flow_time * network.b * network.power * ratio ** (network.power - 1.0)
+    return slope / network.capacity
+
+
+def _conjugate_target(
+    network: Network,
+    flows: FloatArray,
+    aon: FloatArray,
+    times: FloatArray,
+    previous_target: FloatArray,
+    previous_direction: FloatArray,
+) -> FloatArray:
+    """Target (1 - theta) * aon + theta * previous_target, with theta making the direction
+    conjugate to the previous direction under the diagonal link Hessian.
+
+    Both points are convex combinations of all-or-nothing loadings, so the target is too.
+    Theta falls back to 0 (plain Frank-Wolfe) when no theta in [0, 1] gives conjugacy or
+    when the resulting direction is not a descent direction.
+    """
+    hessian = _derivative(network, flows)
+    a = float(((aon - flows) * hessian) @ previous_direction)
+    b = float(((previous_target - flows) * hessian) @ previous_direction)
+    theta = 0.0
+    if a != b:
+        candidate = a / (a - b)
+        if 0.0 <= candidate <= 1.0:
+            theta = candidate
+    target = (1.0 - theta) * aon + theta * previous_target
+    if (target - flows) @ times >= 0:
+        target = aon
+    return target
+
+
+def _line_search(network: Network, x: FloatArray, direction: FloatArray) -> FloatArray:
+    """Exact step alpha in [0, 1] where the slope of the objective changes sign."""
+
+    def slope(alpha: float) -> float:
+        return float(direction @ link_times(network, x + alpha * direction))
+
+    if slope(1.0) < 0:
+        return x + direction
+    lo, hi = 0.0, 1.0
+    for _ in range(_BISECTION_STEPS):
+        mid = 0.5 * (lo + hi)
+        if slope(mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+    return x + 0.5 * (lo + hi) * direction
+
+
+def assign(
+    network: Network,
+    demand: Mapping[tuple[int, int], float],
+    *,
+    gap_target: float = 1e-4,
+    max_iterations: int = DEFAULT_MAX_ITERATIONS,
+) -> Assignment:
+    """User equilibrium link flows for demand (origin, destination) -> trips."""
+    origins, dests, trips = _demand_arrays(network, demand)
+    if origins.size == 0:
+        zero = np.zeros(network.n_links)
+        return Assignment(zero, link_times(network, zero), 0.0, 0.0)
+    router = _Router(network, origins, dests, trips)
+    flows = router.load(link_times(network, np.zeros(network.n_links)))
+    times = link_times(network, flows)
+    aon = router.load(times)
+    gap = _gap(flows, times, aon)
+    previous_target: FloatArray = flows.copy()
+    previous_direction: FloatArray = np.zeros(network.n_links)
+    for _ in range(max_iterations):
+        if gap <= gap_target:
+            break
+        target = _conjugate_target(network, flows, aon, times, previous_target, previous_direction)
+        previous_direction = target - flows
+        previous_target = target
+        flows = _line_search(network, flows, previous_direction)
+        times = link_times(network, flows)
+        aon = router.load(times)
+        gap = _gap(flows, times, aon)
+    return Assignment(flows, times, gap, beckmann(network, flows))
