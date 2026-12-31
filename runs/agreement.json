@@ -1,11 +1,12 @@
 {
   "budget": 151.91087211015557,
   "max_lines": 8,
+  "measured_on": "GitHub Actions ubuntu-latest, 4 cores, Intel Xeon 6975P-C, run 52974593892",
   "mode_share_tolerance": 0.001,
   "networks": [
     {
       "fast_fitness_min": 18.45456991312573,
-      "fast_median_ms": 93.12816101009957,
+      "fast_median_ms": 73.5,
       "full_fitness_min": 18.45456991312573,
       "full_iterations": 4,
       "lines": 0,
@@ -14,7 +15,7 @@
     },
     {
       "fast_fitness_min": 17.966707161387365,
-      "fast_median_ms": 108.02565098856576,
+      "fast_median_ms": 90.8,
       "full_fitness_min": 17.726570505086862,
       "full_iterations": 4,
       "lines": 8,
@@ -23,7 +24,7 @@
     },
     {
       "fast_fitness_min": 18.101696155901188,
-      "fast_median_ms": 112.75117401964962,
+      "fast_median_ms": 84.8,
       "full_fitness_min": 17.922468325452957,
       "full_iterations": 4,
       "lines": 4,
@@ -32,7 +33,7 @@
     },
     {
       "fast_fitness_min": 18.11094453120992,
-      "fast_median_ms": 102.29916300158948,
+      "fast_median_ms": 83.7,
       "full_fitness_min": 17.927626393799947,
       "full_iterations": 4,
       "lines": 3,
@@ -41,7 +42,7 @@
     },
     {
       "fast_fitness_min": 17.968811118598126,
-      "fast_median_ms": 106.37366899754852,
+      "fast_median_ms": 90.5,
       "full_fitness_min": 17.72954624035677,
       "full_iterations": 4,
       "lines": 7,
@@ -50,7 +51,7 @@
     },
     {
       "fast_fitness_min": 18.049271675984794,
-      "fast_median_ms": 113.32232900895178,
+      "fast_median_ms": 85.9,
       "full_fitness_min": 17.85161903265813,
       "full_iterations": 4,
       "lines": 7,
@@ -59,7 +60,7 @@
     },
     {
       "fast_fitness_min": 18.443400022509614,
-      "fast_median_ms": 102.00146099668927,
+      "fast_median_ms": 80.2,
       "full_fitness_min": 18.440312311300275,
       "full_iterations": 4,
       "lines": 6,
@@ -68,7 +69,7 @@
     },
     {
       "fast_fitness_min": 18.44874251532245,
-      "fast_median_ms": 99.73547799745575,
+      "fast_median_ms": 79.9,
       "full_fitness_min": 18.451227515829903,
       "full_iterations": 4,
       "lines": 5,
@@ -77,7 +78,7 @@
     },
     {
       "fast_fitness_min": 18.45260311686642,
-      "fast_median_ms": 98.4384159964975,
+      "fast_median_ms": 76.3,
       "full_fitness_min": 18.452675908870617,
       "full_iterations": 4,
       "lines": 4,
@@ -86,7 +87,7 @@
     },
     {
       "fast_fitness_min": 18.43150369199116,
-      "fast_median_ms": 101.39441199135035,
+      "fast_median_ms": 77.4,
       "full_fitness_min": 18.426479939754394,
       "full_iterations": 4,
       "lines": 4,
@@ -95,7 +96,7 @@
     },
     {
       "fast_fitness_min": 18.449104868806394,
-      "fast_median_ms": 93.81889199721627,
+      "fast_median_ms": 75.9,
       "full_fitness_min": 18.448655373081024,
       "full_iterations": 4,
       "lines": 2,
@@ -104,7 +105,7 @@
     },
     {
       "fast_fitness_min": 18.454408895570705,
-      "fast_median_ms": 92.37942099571228,
+      "fast_median_ms": 74.9,
       "full_fitness_min": 18.454378289450982,
       "full_iterations": 4,
       "lines": 1,
@@ -113,7 +114,7 @@
     },
     {
       "fast_fitness_min": 18.447590814489192,
-      "fast_median_ms": 119.76415000390261,
+      "fast_median_ms": 81.4,
       "full_fitness_min": 18.447784496975355,
       "full_iterations": 4,
       "lines": 8,
@@ -122,7 +123,7 @@
     },
     {
       "fast_fitness_min": 18.454141227832995,
-      "fast_median_ms": 160.55701399454847,
+      "fast_median_ms": 76.2,
       "full_fitness_min": 18.455362258175327,
       "full_iterations": 4,
       "lines": 1,
@@ -131,7 +132,7 @@
     },
     {
       "fast_fitness_min": 18.453543259945086,
-      "fast_median_ms": 121.53234300785698,
+      "fast_median_ms": 77.6,
       "full_fitness_min": 18.455334010256234,
       "full_iterations": 4,
       "lines": 3,
@@ -140,7 +141,7 @@
     },
     {
       "fast_fitness_min": 18.446293426308948,
-      "fast_median_ms": 114.58071999368258,
+      "fast_median_ms": 80.1,
       "full_fitness_min": 18.444935389290873,
       "full_iterations": 4,
       "lines": 5,
@@ -149,7 +150,7 @@
     },
     {
       "fast_fitness_min": 18.453333330459788,
-      "fast_median_ms": 111.06672801543027,
+      "fast_median_ms": 76.8,
       "full_fitness_min": 18.455112256246544,
       "full_iterations": 4,
       "lines": 2,
@@ -158,7 +159,7 @@
     },
     {
       "fast_fitness_min": 18.44158460030749,
-      "fast_median_ms": 111.04580899700522,
+      "fast_median_ms": 77.8,
       "full_fitness_min": 18.439150777101133,
       "full_iterations": 4,
       "lines": 4,
@@ -167,7 +168,7 @@
     },
     {
       "fast_fitness_min": 18.43417771410886,
-      "fast_median_ms": 110.61313498066738,
+      "fast_median_ms": 80.2,
       "full_fitness_min": 18.427807336589247,
       "full_iterations": 4,
       "lines": 7,
@@ -176,7 +177,7 @@
     },
     {
       "fast_fitness_min": 18.438196169365,
-      "fast_median_ms": 114.37931002001278,
+      "fast_median_ms": 81.5,
       "full_fitness_min": 18.437517086452974,
       "full_iterations": 4,
       "lines": 8,
@@ -187,6 +188,6 @@
   "road_gap_target": 0.001,
   "spearman_rho": 0.9759398496240601,
   "threshold_rho": 0.9,
-  "timing_max_ms": 160.55701399454847,
+  "timing_max_ms": 90.8,
   "timing_threshold_ms": 150.0
 }

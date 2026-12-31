@@ -133,7 +133,7 @@ Numbered D1, D2, ... Numbers are never reused.
 
 - `fast` keeps the car times of the baseline's full run (`frozen_car`). It rebuilds only rail times and mode shares, with no road assignment.
 - The agreement test (`tests/test_evaluate.py`, seed 20260101) compares fast with full fitness on 20 networks: the baseline, the real network, 4 real subsets (1 to 7 of the 8 real lines) and 14 random networks. Each random network has 1 to 8 lines and stays within the real network's U-Bahn cost.
-- Result: Spearman rho 0.976 (threshold 0.9). Fast median time per network is at most 74 ms (threshold 150 ms), measured with one BLAS thread.
+- Result: Spearman rho 0.976 (threshold 0.9). Fast median time per network is at most 90.8 ms (threshold 150 ms) on a 4-core GitHub runner with one BLAS thread (run 52974593892); 160.6 ms was seen once on a machine with load average about 26.
 
 ## D25. Other modelling choices in evaluate.py (task 6)
 

@@ -1,0 +1,624 @@
+{
+  "agreement": {
+    "fast_median_ms_median": 109.31939298461657,
+    "fast_median_ms_min": 92.37942099571228,
+    "full_iterations": [
+      4
+    ],
+    "max_abs_fast_minus_full_min": 0.2401366563005034,
+    "networks": 20,
+    "random_full_fitness_min": [
+      18.440312311300275,
+      18.451227515829903,
+      18.452675908870617,
+      18.426479939754394,
+      18.448655373081024,
+      18.454378289450982,
+      18.447784496975355,
+      18.455362258175327,
+      18.455334010256234,
+      18.444935389290873,
+      18.455112256246544,
+      18.439150777101133,
+      18.427807336589247,
+      18.437517086452974
+    ],
+    "spearman_rho": 0.9759398496240601,
+    "threshold_rho": 0.9,
+    "timing_max_ms": 160.55701399454847,
+    "timing_threshold_ms": 150.0
+  },
+  "congestion": {
+    "cache": "/tmp/stage1_baseline_full_410fede5debcc48f.npz",
+    "cached": false,
+    "fitness_min": 18.45456991312573,
+    "iterations": 4,
+    "links_unused": 689,
+    "links_vc_over_1": 1952,
+    "links_vc_over_2": 198,
+    "road_gap": 0.0009327465226231678,
+    "road_links": 11328,
+    "seconds": 425.24636975700014,
+    "shares": {
+      "car": 0.6376336439514633,
+      "cycle": 0.30318318913866377,
+      "rail": 0.020439492356440887,
+      "walk": 0.03874367455343206
+    },
+    "source": "Evaluator.full([]) baseline (no U-Bahn), link flows in vehicles per hour",
+    "top10_links": [
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2935.3178111137054,
+        "lanes": 1,
+        "length_m": 52.3,
+        "link": 10221,
+        "mid_lat": 48.12536,
+        "mid_lon": 11.54106,
+        "nearest_station": "Poccistra\u00dfe",
+        "nearest_station_m": 689.455232971727,
+        "vc": 3.669147263892132
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2895.1097847709757,
+        "lanes": 1,
+        "length_m": 112.1,
+        "link": 5775,
+        "mid_lat": 48.13579,
+        "mid_lon": 11.60676,
+        "nearest_station": "Prinzregentenplatz",
+        "nearest_station_m": 384.5231709789759,
+        "vc": 3.6188872309637197
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2879.181093041183,
+        "lanes": 1,
+        "length_m": 93.4,
+        "link": 8824,
+        "mid_lat": 48.27455,
+        "mid_lon": 11.5616,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 525.0341199562182,
+        "vc": 3.598976366301479
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2821.0236867650515,
+        "lanes": 1,
+        "length_m": 53.5,
+        "link": 2844,
+        "mid_lat": 48.13916,
+        "mid_lon": 11.54723,
+        "nearest_station": "Hackerbr\u00fccke",
+        "nearest_station_m": 334.8041530419852,
+        "vc": 3.5262796084563144
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 24.4,
+        "link": 10913,
+        "mid_lat": 48.27996,
+        "mid_lon": 11.56615,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 717.6586479379074,
+        "vc": 3.2526818446723844
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 74.0,
+        "link": 10912,
+        "mid_lat": 48.27734,
+        "mid_lon": 11.5631,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 572.0202236380901,
+        "vc": 3.2526818446723844
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 51.9,
+        "link": 6607,
+        "mid_lat": 48.27967,
+        "mid_lon": 11.56606,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 688.2466852017698,
+        "vc": 3.2526818446723844
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 20.2,
+        "link": 10978,
+        "mid_lat": 48.28177,
+        "mid_lon": 11.56489,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 936.7627354587402,
+        "vc": 3.2526818446723844
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 10.4,
+        "link": 1603,
+        "mid_lat": 48.28054,
+        "mid_lon": 11.56617,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 779.9456444217183,
+        "vc": 3.2526818446723844
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 43.9,
+        "link": 10676,
+        "mid_lat": 48.28168,
+        "mid_lon": 11.56502,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 924.4027598360954,
+        "vc": 3.2526818446723844
+      }
+    ],
+    "top10_roads": [
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2935.3178111137054,
+        "lanes": 1,
+        "length_m": 357.2,
+        "links": [
+          4936,
+          10221,
+          10222
+        ],
+        "mid_lat": 48.12536,
+        "mid_lon": 11.54106,
+        "nearest_station": "Poccistra\u00dfe",
+        "nearest_station_m": 689.455232971727,
+        "vc": 3.669147263892132
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2895.1097847709757,
+        "lanes": 1,
+        "length_m": 242.0,
+        "links": [
+          5775,
+          11225
+        ],
+        "mid_lat": 48.13579,
+        "mid_lon": 11.60676,
+        "nearest_station": "Prinzregentenplatz",
+        "nearest_station_m": 384.5231709789759,
+        "vc": 3.6188872309637197
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2879.181093041183,
+        "lanes": 1,
+        "length_m": 93.4,
+        "links": [
+          8824
+        ],
+        "mid_lat": 48.27455,
+        "mid_lon": 11.5616,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 525.0341199562182,
+        "vc": 3.598976366301479
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2821.0236867650515,
+        "lanes": 1,
+        "length_m": 332.8,
+        "links": [
+          2844,
+          9298,
+          9299
+        ],
+        "mid_lat": 48.13916,
+        "mid_lon": 11.54723,
+        "nearest_station": "Hackerbr\u00fccke",
+        "nearest_station_m": 334.8041530419852,
+        "vc": 3.5262796084563144
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2602.1454757379074,
+        "lanes": 1,
+        "length_m": 693.0,
+        "links": [
+          1603,
+          5979,
+          5980,
+          5984,
+          5985,
+          6605,
+          6607,
+          10676,
+          10678,
+          10912,
+          10913,
+          10915,
+          10918,
+          10978
+        ],
+        "mid_lat": 48.28054,
+        "mid_lon": 11.56617,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 779.9456444217183,
+        "vc": 3.2526818446723844
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2577.5096004126262,
+        "lanes": 1,
+        "length_m": 215.8,
+        "links": [
+          9063,
+          9066
+        ],
+        "mid_lat": 48.27666,
+        "mid_lon": 11.56256,
+        "nearest_station": "Unterschlei\u00dfheim",
+        "nearest_station_m": 553.1547480106211,
+        "vc": 3.2218870005157827
+      },
+      {
+        "capacity_vph": 600.0,
+        "class": "tertiary",
+        "flow_vph": 1912.7132048090532,
+        "lanes": 1,
+        "length_m": 565.9,
+        "links": [
+          5129,
+          9321,
+          10417
+        ],
+        "mid_lat": 48.14319,
+        "mid_lon": 11.55024,
+        "nearest_station": "Hackerbr\u00fccke",
+        "nearest_station_m": 178.0938744434828,
+        "vc": 3.187855341348422
+      },
+      {
+        "capacity_vph": 600.0,
+        "class": "tertiary",
+        "flow_vph": 1887.9219196525069,
+        "lanes": 1,
+        "length_m": 124.6,
+        "links": [
+          8084
+        ],
+        "mid_lat": 48.16085,
+        "mid_lon": 11.56462,
+        "nearest_station": "Hohenzollernplatz",
+        "nearest_station_m": 346.66594461272564,
+        "vc": 3.146536532754178
+      },
+      {
+        "capacity_vph": 600.0,
+        "class": "tertiary",
+        "flow_vph": 1826.8920027460492,
+        "lanes": 1,
+        "length_m": 11.8,
+        "links": [
+          217
+        ],
+        "mid_lat": 48.16084,
+        "mid_lon": 11.5635,
+        "nearest_station": "Hohenzollernplatz",
+        "nearest_station_m": 421.7040173370211,
+        "vc": 3.044820004576749
+      },
+      {
+        "capacity_vph": 800.0,
+        "class": "secondary",
+        "flow_vph": 2389.520465160752,
+        "lanes": 1,
+        "length_m": 89.6,
+        "links": [
+          8470,
+          10774
+        ],
+        "mid_lat": 48.14446,
+        "mid_lon": 11.5835,
+        "nearest_station": "Odeonsplatz",
+        "nearest_station_m": 551.967486257927,
+        "vc": 2.9869005814509397
+      }
+    ]
+  },
+  "demand": {
+    "peak_trips_total": 375169.19999999995,
+    "real_u_lines_as_candidates": [
+      15,
+      27,
+      25,
+      13,
+      18,
+      26,
+      19,
+      19
+    ],
+    "study_load_seconds": 0.5212530999997398,
+    "trips_per_resident": 0.19999999999999998
+  },
+  "evaluation": {
+    "baseline": {
+      "fitness_min": 18.45456991312573,
+      "iterations": 4,
+      "mean_time_min": 17.44671779557605,
+      "road_gap": 0.0009327465226230091,
+      "seconds": 430.9724698860082,
+      "shares": {
+        "car": 0.6376336439514633,
+        "cycle": 0.3031831891386637,
+        "rail": 0.020439492356440905,
+        "walk": 0.03874367455343206
+      }
+    },
+    "budget": {
+      "line_km": 135.8830253053022,
+      "source": "U-Bahn lines of rail.json snapped to candidates",
+      "stations": 96,
+      "total": 151.91087211015557,
+      "unique_track_km": 90.32256957962532
+    },
+    "fast": {
+      "fitness_min": {
+        "baseline": 18.45456991312573,
+        "real": 17.966707161387365
+      },
+      "median_ms": {
+        "baseline": 65.14424498891458,
+        "real": 73.04349701735191
+      },
+      "runs": 5,
+      "threads": 1
+    },
+    "max_lines": 8,
+    "real": {
+      "cost_total": 151.91087211015557,
+      "fitness_min": 17.726570505086862,
+      "interchanges": 11,
+      "iterations": 4,
+      "lines": 8,
+      "mean_time_min": 17.873486838074037,
+      "real_shared_stations_in_rail_json": 11,
+      "road_gap": 0.000938487678672983,
+      "seconds": 383.22910105000483,
+      "shares": {
+        "car": 0.6190423192888612,
+        "cycle": 0.28185839241991223,
+        "rail": 0.06204150560226391,
+        "walk": 0.037057782688962725
+      }
+    }
+  },
+  "rail": {
+    "both": 11,
+    "per_line": {
+      "S1": {
+        "fallback_edges": 0,
+        "stations": 17,
+        "system": "S",
+        "track_km": 28.4547
+      },
+      "S2": {
+        "fallback_edges": 0,
+        "stations": 21,
+        "system": "S",
+        "track_km": 38.1821
+      },
+      "S20": {
+        "fallback_edges": 0,
+        "stations": 8,
+        "system": "S",
+        "track_km": 16.685599999999997
+      },
+      "S3": {
+        "fallback_edges": 0,
+        "stations": 19,
+        "system": "S",
+        "track_km": 27.1495
+      },
+      "S4": {
+        "fallback_edges": 0,
+        "stations": 18,
+        "system": "S",
+        "track_km": 25.3077
+      },
+      "S5": {
+        "fallback_edges": 0,
+        "stations": 22,
+        "system": "S",
+        "track_km": 30.4177
+      },
+      "S6": {
+        "fallback_edges": 0,
+        "stations": 22,
+        "system": "S",
+        "track_km": 33.2173
+      },
+      "S7": {
+        "fallback_edges": 0,
+        "stations": 8,
+        "system": "S",
+        "track_km": 10.4705
+      },
+      "S8": {
+        "fallback_edges": 0,
+        "stations": 22,
+        "system": "S",
+        "track_km": 34.1292
+      },
+      "U1": {
+        "fallback_edges": 0,
+        "stations": 15,
+        "system": "U",
+        "track_km": 12.227
+      },
+      "U2": {
+        "fallback_edges": 0,
+        "stations": 27,
+        "system": "U",
+        "track_km": 24.3796
+      },
+      "U3": {
+        "fallback_edges": 0,
+        "stations": 25,
+        "system": "U",
+        "track_km": 21.1557
+      },
+      "U4": {
+        "fallback_edges": 0,
+        "stations": 13,
+        "system": "U",
+        "track_km": 9.275
+      },
+      "U5": {
+        "fallback_edges": 0,
+        "stations": 18,
+        "system": "U",
+        "track_km": 15.4614
+      },
+      "U6": {
+        "fallback_edges": 0,
+        "stations": 26,
+        "system": "U",
+        "track_km": 27.385399999999997
+      },
+      "U7": {
+        "fallback_edges": 0,
+        "stations": 19,
+        "system": "U",
+        "track_km": 16.637900000000002
+      },
+      "U8": {
+        "fallback_edges": 0,
+        "stations": 19,
+        "system": "U",
+        "track_km": 15.7618
+      }
+    },
+    "s_lines": [
+      "S1",
+      "S2",
+      "S20",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "S8"
+    ],
+    "s_stations": 66,
+    "stations_total": 151,
+    "u_lines": [
+      "U1",
+      "U2",
+      "U3",
+      "U4",
+      "U5",
+      "U6",
+      "U7",
+      "U8"
+    ],
+    "u_station_names_distinct": 96,
+    "u_stations": 96
+  },
+  "snapping": {
+    "candidates_shared_by_several_stations": [],
+    "max_abs_diff_vs_shift_m": 0.9189965510074956,
+    "max_m": 186.98958775948242,
+    "mean_m": 125.62121135417355,
+    "median_m": 133.70495344199418,
+    "n": 96,
+    "p95_m": 175.025932970438,
+    "worst": [
+      {
+        "metres": 186.98958775948242,
+        "station": "Moosach"
+      },
+      {
+        "metres": 185.4573402830366,
+        "station": "Kieferngarten"
+      },
+      {
+        "metres": 183.0425045593182,
+        "station": "Hasenbergl"
+      },
+      {
+        "metres": 178.01452606188118,
+        "station": "Freimann"
+      },
+      {
+        "metres": 175.03729339326227,
+        "station": "Partnachplatz"
+      }
+    ]
+  },
+  "snapshot": {
+    "attraction_total": 375169.20001400006,
+    "candidates": 7034,
+    "links": 16998,
+    "manifest_files": [
+      "kontur_population_DE_20261201.gpkg.gz",
+      "osm_landuse.json",
+      "osm_poi.json",
+      "osm_rail_sbahn.json",
+      "osm_rail_subway.json",
+      "osm_roads.json",
+      "osm_stops.json"
+    ],
+    "population_max_zone": 7381.0,
+    "population_total": 1875846.0,
+    "road_nodes": 6682,
+    "zone_extent": {
+      "lat": [
+        48.05815,
+        48.29059
+      ],
+      "lon": [
+        11.35391,
+        11.74056
+      ]
+    },
+    "zones": 945,
+    "zones_zero_population": 17
+  },
+  "tests": {
+    "command": "pytest -q tests/test_snapshot.py tests/test_demand.py tests/test_rail.py tests/test_roads.py tests/test_validate.py tests/test_fetch.py tests/test_setup.py tests/reference/test_rail_cost.py tests/reference/test_roads.py",
+    "counts": {
+      "passed": 132
+    },
+    "exit_code": 0,
+    "seconds": 1.4060088650003308,
+    "summary": "132 passed in 1.08s"
+  }
+}
