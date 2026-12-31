@@ -18,10 +18,10 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
   - _Needs: 1_
   - _Requirements: 2.1 to 2.5_
 
-- [ ] 3. Build the city snapshot
+- [x] 3. Build the city snapshot
   - [x] 3.1 Implement `fetch.py` with retries, caching and the manifest. If a source cannot be reached, stop and report it
   - [x] 3.2 Implement `snapshot.py` for zones, candidates, roads, rail and display layers
-  - [ ] 3.3 Implement `metro validate`, and print station counts, line counts and snapping distances
+  - [x] 3.3 Implement `metro validate`, and print station counts, line counts and snapping distances
   - _Needs: 1_
   - _Requirements: 1.1 to 1.6_
 

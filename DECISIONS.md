@@ -107,6 +107,11 @@ Numbered D1, D2, ... Numbers are never reused.
 
 - `station_offset_m` (350) and `walk_detour_factor` (1.3) are now parameters in `config/munich.yaml`, both `status: assumption`. `metro.rail.access_times` keeps the same values as defaults. `network_cost` raises an error when two lines give the same station pair different track lengths, instead of picking one.
 
+## D20. Validation limits (stage 1, task 3.3)
+
+- `metro validate` reads the 20 MB limit as 20,000,000 bytes, the stricter reading.
+- The 2 km U-Bahn margin is measured to the bounding box of the study box's edges in EPSG:25832, which ignores their slight curve. The smallest margin is 2,992 m.
+
 ## Later
 
 - Nothing recorded yet.

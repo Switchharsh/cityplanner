@@ -22,7 +22,7 @@ def test_config_parses_and_every_parameter_has_value_and_status() -> None:
         assert entry["status"] == "assumption", name
 
 
-STUB_COMMANDS = tuple(c for c in COMMANDS if c not in ("fetch", "build"))
+STUB_COMMANDS = tuple(c for c in COMMANDS if c not in ("fetch", "build", "validate"))
 
 
 @pytest.mark.parametrize("command", STUB_COMMANDS)
