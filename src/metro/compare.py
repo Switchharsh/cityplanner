@@ -202,9 +202,13 @@ def headline(
     chance_p95: float,
     champion_wins_full: bool,
     sensitivity_win_share: float,
-    city: str = "Munich",
+    city: str,
 ) -> Headline:
-    """The headline allowed by the results (design section 8). `city` is the display name."""
+    """The headline allowed by the results (design section 8).
+
+    `city` is the display name from config/cities/<city>.yaml; there is no default, so each
+    city's headline names its own city.
+    """
     rediscovered = station_overlap_real > chance_p95
     beat = champion_wins_full and sensitivity_win_share >= BEAT_SHARE
     if rediscovered and beat:

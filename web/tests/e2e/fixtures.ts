@@ -6,20 +6,23 @@ export const FIXTURE_DIR = resolve(import.meta.dirname, "../fixtures/data");
 
 export type Json = Record<string, unknown>;
 
+/** A fixture file; a bare file name means Munich's. */
 export function fixture(file: string): Json {
-  return JSON.parse(readFileSync(resolve(FIXTURE_DIR, file), "utf8")) as Json;
+  const rel = file.includes("/") || file === "cities.json" ? file : `munich/${file}`;
+  return JSON.parse(readFileSync(resolve(FIXTURE_DIR, rel), "utf8")) as Json;
 }
 
 export interface Options {
-  /** Change a file's JSON before it is served. */
+  /** Change a file's JSON before it is served. Key: "berlin/summary.json", or a bare file name for every city. */
   edit?: Partial<Record<string, (j: Json) => void>>;
-  /** Files to answer with HTTP 404. */
+  /** Files to answer with HTTP 404, keyed like `edit`. */
   missing?: string[];
 }
 
 /**
- * Serve the smoke-export fixture for every /data/* request, so the tests never depend on
- * what is in web/public/data. Also records every request the page makes.
+ * Serve the fixture folder (cities.json, munich/ smoke export, berlin/ and hamburg/ pilot
+ * samples) for every /data/** request, so the tests never depend on what is in
+ * web/public/data. Also records every request the page makes.
  */
 export async function serveData(page: Page, opts: Options = {}): Promise<{ requests: string[]; bytes: Map<string, number> }> {
   const requests: string[] = [];
@@ -33,16 +36,17 @@ export async function serveData(page: Page, opts: Options = {}): Promise<{ reque
       /* redirects and aborted requests have no body */
     }
   });
-  await page.route("**/data/*", async (route) => {
-    const file = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-    if (opts.missing?.includes(file)) return route.fulfill({ status: 404, body: "not found" });
+  await page.route("**/data/**", async (route) => {
+    const rel = new URL(route.request().url()).pathname.replace(/^.*\/data\//, "");
+    const file = rel.split("/").pop() ?? "";
+    if (rel.includes("..") || opts.missing?.includes(rel) || opts.missing?.includes(file)) return route.fulfill({ status: 404, body: "not found" });
     let text: string;
     try {
-      text = readFileSync(resolve(FIXTURE_DIR, file), "utf8");
+      text = readFileSync(resolve(FIXTURE_DIR, rel), "utf8");
     } catch {
       return route.fulfill({ status: 404, body: "not found" });
     }
-    const edit = opts.edit?.[file];
+    const edit = opts.edit?.[rel] ?? opts.edit?.[file];
     if (edit) {
       const j = JSON.parse(text) as Json;
       edit(j);
@@ -51,6 +55,11 @@ export async function serveData(page: Page, opts: Options = {}): Promise<{ reque
     return route.fulfill({ status: 200, contentType: "application/json", body: text });
   });
   return { requests, bytes };
+}
+
+/** Data files requested so far, as paths below /data/ (e.g. "berlin/summary.json"). */
+export function dataRequests(requests: string[]): string[] {
+  return requests.map((u) => new URL(u).pathname).filter((p) => p.includes("/data/")).map((p) => p.replace(/^.*\/data\//, ""));
 }
 
 /** A timeline with two champions: generation 0 with fewer lines, then the fixture's frame. */

@@ -20,6 +20,11 @@ dependencies = [
 [project.scripts]
 metro = "metro.cli:main"
 
+[project.optional-dependencies]
+gpu = [
+    "torch>=2.16.0",
+]
+
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
@@ -50,6 +55,11 @@ exclude = ["^tests/reference/"]
 
 [[tool.mypy.overrides]]
 module = ["scipy.*", "h3", "h3.*", "shapely", "shapely.*", "jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# torch is the optional `gpu` group; mypy must also pass without it.
+module = ["torch", "torch.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

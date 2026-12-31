@@ -19,9 +19,18 @@ the network's lines, so a later export only evaluates a new champion. All per-ne
 from these full evaluations. Figures in comparison.json and the evaluation report are checked
 against them, and a difference is reported in `notes`.
 
+With `--seeds runs/<city>/seeds.json` (written by `python -m metro.seeds`), summary.json also gets
+`seeds`: the spread of the full evaluation over all seeds of the city, shown beside the champion
+(requirement 11.5). The exported run must be the published seed of that file.
+
+Each city's files go to `web/public/data/<city>/`. When the export folder is named after the
+city, `metro export` also rewrites `cities.json` in its parent folder: every city in
+config/cities/ that has a summary.json there, with its display name and folder. The site reads
+that index first and then only the chosen city's files.
+
 `validate_dir` checks every file against its schema, sizes (each file and the first view, which is
-every file except traffic.json, at most 5 MB) and that `sample` is false. It needs `jsonschema`,
-a development dependency.
+every file except traffic.json, at most 5 MB) and that `sample` is false, and the city index in
+the parent folder when there is one. It needs `jsonschema`, a development dependency.
 """
 
 from __future__ import annotations
@@ -48,7 +57,14 @@ from shapely.geometry import LineString, MultiLineString, Polygon, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge
 
-from metro.city import DEFAULT_CITY, City, CityError, add_city_argument, load_city
+from metro.city import (
+    DEFAULT_CITY,
+    City,
+    CityError,
+    add_city_argument,
+    available_cities,
+    load_city,
+)
 from metro.evaluate import Evaluator, FloatArray, Study, _running_orders
 from metro.evolve import CHAMPION_DIR, HISTORY_FILE, STATE_FILE
 from metro.roads import CONNECTOR_CLASS
@@ -77,6 +93,8 @@ MIN_WATER_DEG2 = 1e-7  # about 750 m^2; smaller ponds are dropped
 ROAD_CLASSES: tuple[str, ...] = ("motorway", "trunk", "primary")
 FULL_RESULTS = "full_results.npz"
 COMPARISON = "comparison.json"
+CITY_INDEX = "cities.json"
+OVERLAP_KEYS = ("real_stations_matched", "evolved_stations_matched", "evolved_track_near_real")
 NETWORKS: tuple[str, ...] = ("baseline", "real", "champion")
 MATCH_TOL = 1e-6  # minutes; larger differences from comparison.json are reported
 
@@ -643,6 +661,37 @@ def _comparison(
     return head, out
 
 
+def _seeds(doc: JSON, seed: int, champion: JSON, hashes: Mapping[str, str]) -> JSON:
+    """The spread over seeds for summary.json. Raises ExportError when it does not fit the run."""
+    for key, value in hashes.items():
+        if doc.get(key) != value:
+            raise ExportError(f"the seeds file has another {key}; run metro.seeds again")
+    if int(doc["published_seed"]) != seed:
+        raise ExportError(
+            f"the seeds file publishes seed {doc['published_seed']}, this run is seed {seed}"
+        )
+    mine = [e for e in doc["seeds"] if int(e["seed"]) == seed]
+    if len(mine) != 1 or mine[0]["champion_hash"] != champion["hash"]:
+        raise ExportError("the seeds file is for another champion of this run; run metro.seeds")
+    return {
+        "metric": str(doc["metric"]),
+        "published_seed": seed,
+        "fitness_min": {q: _r(float(doc["fitness_min"][q])) for q in ("min", "median", "max")},
+        "seeds": [
+            {
+                "seed": int(e["seed"]),
+                "run": str(e["run"]),
+                "generation": int(e["generation"]),
+                "champion_generation": int(e["champion_generation"]),
+                "fitness_min": _r(float(e["fitness_min"])),
+                "champion_wins_full": bool(e["champion_wins_full"]),
+                "overlap": {k: _r(float(e["overlap"][k])) for k in OVERLAP_KEYS},
+            }
+            for e in doc["seeds"]
+        ],
+    }
+
+
 def _check_against(
     label: str, figures: Mapping[str, Any], full: Mapping[str, FullResult], notes: list[str]
 ) -> None:
@@ -671,6 +720,7 @@ def build_files(
     evaluation_report: JSON | None = None,
     evaluation_label: str = "runs/evaluation.json",
     generated_at: str | None = None,
+    seeds: JSON | None = None,
 ) -> tuple[dict[str, JSON], list[str]]:
     """The five documents, and the names of networks evaluated now. Raises ExportError."""
     state_path = run_dir / STATE_FILE
@@ -791,6 +841,8 @@ def build_files(
         "comparison": comparison,
         "notes": notes,
     }
+    if seeds is not None:
+        summary["seeds"] = _seeds(seeds, int(state["seed"]), champion, hashes)
     docs = {
         "summary.json": summary,
         "networks.json": networks,
@@ -806,6 +858,64 @@ def write_files(out_dir: Path, docs: Mapping[str, JSON]) -> None:
     for name, doc in docs.items():
         text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         (out_dir / name).write_text(text + "\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# city index
+
+
+def build_index(data_root: Path, root: Path = ROOT) -> JSON:
+    """cities.json for data_root: the cities of config/cities/ with a summary.json there."""
+    cities = []
+    for name in available_cities(root):
+        if (data_root / name / "summary.json").is_file():
+            cities.append({"id": name, "name": load_city(name, root).display_name, "path": name})
+    ids = [c["id"] for c in cities]
+    default = DEFAULT_CITY if DEFAULT_CITY in ids or not ids else ids[0]
+    return {"schema_version": SCHEMA_VERSION, "default": default, "cities": cities}
+
+
+def write_index(data_root: Path, root: Path = ROOT) -> JSON:
+    doc = build_index(data_root, root)
+    text = json.dumps(doc, indent=2, ensure_ascii=False)
+    (data_root / CITY_INDEX).write_text(text + "\n", encoding="utf-8")
+    return doc
+
+
+def validate_index(data_root: Path, schema_dir: Path = SCHEMA_DIR) -> list[str]:
+    """Problems with data_root/cities.json: schema, unique ids, default, and each city's folder."""
+    from jsonschema import Draft202012Validator
+
+    try:
+        doc = json.loads((data_root / CITY_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        return [f"{CITY_INDEX}: not readable JSON ({exc})"]
+    schema = json.loads((schema_dir / "cities.schema.json").read_text(encoding="utf-8"))
+    errors = sorted(Draft202012Validator(schema).iter_errors(doc), key=lambda e: e.path)
+    if errors:
+        return [
+            f"{CITY_INDEX}: {'/'.join(str(p) for p in e.absolute_path) or '(root)'}: "
+            f"{e.message[:200]}"
+            for e in errors[:5]
+        ]
+    problems: list[str] = []
+    ids = [c["id"] for c in doc["cities"]]
+    if len(set(ids)) != len(ids):
+        problems.append(f"{CITY_INDEX}: a city is listed twice")
+    if doc["default"] not in ids:
+        problems.append(f"{CITY_INDEX}: default {doc['default']!r} is not listed")
+    for c in doc["cities"]:
+        summary = data_root / c["path"] / "summary.json"
+        if not summary.is_file():
+            problems.append(f"{CITY_INDEX}: {c['id']}: {c['path']}/summary.json missing")
+            continue
+        try:
+            city = json.loads(summary.read_text(encoding="utf-8")).get("city")
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            continue  # reported by validate_dir of that folder
+        if city != c["id"]:
+            problems.append(f"{CITY_INDEX}: {c['id']}: summary.json is for {city!r}")
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -863,6 +973,8 @@ def validate_dir(
         )
     if not problems:
         problems.extend(_cross_checks(docs))
+    if (path.parent / CITY_INDEX).exists():
+        problems.extend(validate_index(path.parent, schema_dir))
     return problems
 
 
@@ -925,6 +1037,12 @@ def _parser() -> argparse.ArgumentParser:
         "--out", type=Path, default=None, help="default paths.web_data of the city config"
     )
     p.add_argument("--workers", type=int, default=len(NETWORKS))
+    p.add_argument(
+        "--seeds",
+        type=Path,
+        default=None,
+        help="seeds.json from python -m metro.seeds: show the spread over seeds",
+    )
     return p
 
 
@@ -942,6 +1060,7 @@ def run_default(argv: Sequence[str] | None = None) -> int:
     inputs, config = load_inputs(city)
     report_path = city.evaluation_report
     report = _read_json(report_path) if report_path.exists() else None
+    seeds = _read_json(args.seeds) if args.seeds is not None else None
     loaded = time.perf_counter()
     try:
         docs, evaluated = build_files(
@@ -950,12 +1069,16 @@ def run_default(argv: Sequence[str] | None = None) -> int:
             process_runner(city, config, args.workers),
             evaluation_report=report,
             evaluation_label=report_path.relative_to(city.root).as_posix(),
+            seeds=seeds,
         )
     except ExportError as exc:
         print(f"metro export: {exc}", file=sys.stderr)
         return 1
     built = time.perf_counter()
     write_files(out_dir, docs)
+    index = None
+    if out_dir.name == city.name:  # web/public/data/<city>: keep the city index up to date
+        index = write_index(out_dir.parent, city.root)
     problems = validate_dir(out_dir)
     sizes = {name: (out_dir / name).stat().st_size for name in FILES}
     print(
@@ -965,6 +1088,7 @@ def run_default(argv: Sequence[str] | None = None) -> int:
                 "bytes": sizes,
                 "first_view_bytes": sum(sizes[n] for n in FIRST_VIEW),
                 "evaluated_now": evaluated,
+                "city_index": None if index is None else [c["id"] for c in index["cities"]],
                 "notes": docs["summary.json"]["notes"],
                 "seconds": {
                     "load": round(loaded - t0, 1),

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from jsonschema import Draft202012Validator
 
-from metro import export
+from metro import export, seeds
 from metro.export import ExportError, ExportInputs, FullResult
 
 CONFIG_HASH = "a" * 64
@@ -305,3 +305,113 @@ def test_replaced_run_is_not_exported(tmp_path: Path) -> None:
     (run / "state.json").write_text(json.dumps({**state, "config_hash": "c" * 64}))
     with pytest.raises(ExportError, match="replaced run"):
         _export(run, tmp_path / "out", FakeRunner())
+
+
+# ---------------------------------------------------------------------------
+# spread over seeds (requirement 11.5) and the city index (task 18)
+
+
+def _seed_run(tmp_path: Path, seed: int, fitness: float) -> Path:
+    run = tmp_path / "berlin" / f"gpu-seed-{seed}"
+    make_run(run)
+    state = json.loads((run / "state.json").read_text())
+    (run / "state.json").write_text(json.dumps({**state, "seed": seed}))
+    comp = _comparison(_champion(CHAMPIONS)["hash"])
+    comp["full"]["champion"]["fitness_min"] = fitness
+    (run / "comparison.json").write_text(json.dumps(comp))
+    return run
+
+
+def test_seeds_spread_picks_the_lowest_full_fitness(tmp_path: Path) -> None:
+    hashes = {"config_hash": CONFIG_HASH, "snapshot_hash": SNAPSHOT_HASH}
+    runs = [_seed_run(tmp_path, s, f) for s, f in ((1, 21.0), (2, 19.5), (3, 20.0), (4, 19.5))]
+    body = seeds.spread([seeds.seed_entry(r, hashes) for r in runs])
+    assert body["published_seed"] == 2  # tie with seed 4 goes to the lower seed
+    assert body["published_run"] == "berlin/gpu-seed-2"
+    assert body["fitness_min"] == {"min": 19.5, "median": 19.75, "max": 21.0}
+    assert [e["seed"] for e in body["seeds"]] == [1, 2, 3, 4]
+    assert body["seeds"][0]["overlap"]["real_stations_matched"] == 0.5
+
+
+def test_seeds_refuses_a_stale_comparison(tmp_path: Path) -> None:
+    hashes = {"config_hash": CONFIG_HASH, "snapshot_hash": SNAPSHOT_HASH}
+    run = _seed_run(tmp_path, 1, 20.0)
+    comp = json.loads((run / "comparison.json").read_text())
+    comp["champion"]["hash"] = "f" * 64
+    (run / "comparison.json").write_text(json.dumps(comp))
+    with pytest.raises(seeds.SeedsError, match="not the current one"):
+        seeds.seed_entry(run, hashes)
+    with pytest.raises(seeds.SeedsError, match="config_hash"):
+        seeds.seed_entry(run, {**hashes, "config_hash": "c" * 64})
+
+
+def test_export_with_seeds_shows_the_spread(tmp_path: Path) -> None:
+    hashes = {"config_hash": CONFIG_HASH, "snapshot_hash": SNAPSHOT_HASH}
+    runs = [_seed_run(tmp_path, s, f) for s, f in ((1, 21.0), (2, 19.5), (3, 20.0))]
+    doc = {**hashes, **seeds.spread([seeds.seed_entry(r, hashes) for r in runs])}
+    out = tmp_path / "out"
+    docs, _ = export.build_files(runs[1], synthetic_inputs(), FakeRunner(), seeds=doc)
+    export.write_files(out, docs)
+    assert export.validate_dir(out) == []
+    spread = docs["summary.json"]["seeds"]
+    assert spread["published_seed"] == 2
+    assert spread["fitness_min"]["median"] == 20.0
+    assert len(spread["seeds"]) == 3 and "champion_hash" not in spread["seeds"][0]
+    # Another seed than the published one is not exported with this spread.
+    with pytest.raises(ExportError, match="publishes seed 2"):
+        export.build_files(runs[0], synthetic_inputs(), FakeRunner(), seeds=doc)
+    with pytest.raises(ExportError, match="config_hash"):
+        export.build_files(
+            runs[1], synthetic_inputs(), FakeRunner(), seeds={**doc, "config_hash": "c" * 64}
+        )
+
+
+def test_summary_without_seeds_still_validates() -> None:
+    schema = json.loads((export.SCHEMA_DIR / "summary.schema.json").read_text(encoding="utf-8"))
+    assert "seeds" not in schema["required"]
+
+
+def test_city_index_lists_exported_cities_and_validates(tmp_path: Path) -> None:
+    root = tmp_path / "data"
+    run = tmp_path / "run"
+    make_run(run)
+    for name in ("munich", "hamburg"):
+        docs, _ = export.build_files(run, synthetic_inputs(), FakeRunner())
+        docs["summary.json"]["city"] = name
+        export.write_files(root / name, docs)
+    index = export.write_index(root)
+    assert index == {
+        "schema_version": 1,
+        "default": "munich",
+        "cities": [
+            {"id": "hamburg", "name": "Hamburg", "path": "hamburg"},
+            {"id": "munich", "name": "Munich", "path": "munich"},
+        ],
+    }
+    assert export.validate_dir(root / "munich") == []
+
+    # A listed city without files, or with another city's files, fails validation.
+    (root / "hamburg" / "summary.json").unlink()
+    assert export.validate_index(root) == ["cities.json: hamburg: hamburg/summary.json missing"]
+    bad = {**index, "default": "paris", "cities": index["cities"][1:]}
+    (root / "cities.json").write_text(json.dumps(bad))
+    assert export.validate_index(root) == ["cities.json: default 'paris' is not listed"]
+    (root / "cities.json").write_text(json.dumps({**index, "cities": []}))
+    assert export.validate_index(root)[0].startswith("cities.json: cities:")
+
+
+def test_web_fixture_index_and_pilot_summaries_match_the_schemas() -> None:
+    from jsonschema import Draft202012Validator
+
+    fixtures = export.ROOT / "web" / "tests" / "fixtures" / "data"
+    index = json.loads((fixtures / "cities.json").read_text(encoding="utf-8"))
+    schema = json.loads((export.SCHEMA_DIR / "cities.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    assert list(Draft202012Validator(schema).iter_errors(index)) == []
+    assert export.validate_index(fixtures) == []
+    summary_schema = json.loads(
+        (export.SCHEMA_DIR / "summary.schema.json").read_text(encoding="utf-8")
+    )
+    for c in index["cities"]:
+        doc = json.loads((fixtures / c["path"] / "summary.json").read_text(encoding="utf-8"))
+        assert list(Draft202012Validator(summary_schema).iter_errors(doc)) == [], c["id"]

@@ -125,6 +125,34 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.city-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+}
+.city-row label {
+  color: var(--muted);
+}
+.city-row select {
+  min-height: 44px; /* touch target */
+  min-width: 9rem;
+  max-width: 100%;
+  padding: 0 0.6rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.city-row select:disabled {
+  opacity: 0.7;
+}
+#seeds-list li.published strong {
+  color: var(--real);
+}
+
 h1 {
   margin: 0.2rem 0 0.15rem;
   font-size: 1.1rem;

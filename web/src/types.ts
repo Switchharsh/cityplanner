@@ -56,6 +56,38 @@ export interface Summary {
   headline: { text: string; rediscovered: boolean; beat: boolean } | null;
   comparison: Comparison | null;
   notes: string[];
+  /** Optional: spread of the full evaluation over all seeds of the city (Req 11.5). */
+  seeds?: Seeds;
+}
+
+export interface SeedRun {
+  seed: number;
+  run: string;
+  generation: number;
+  champion_generation: number;
+  fitness_min: number;
+  champion_wins_full: boolean;
+  overlap: Overlap;
+}
+
+export interface Seeds {
+  metric: string;
+  published_seed: number;
+  fitness_min: { min: number; median: number; max: number };
+  seeds: SeedRun[];
+}
+
+/** cities.json: the cities with exported data (web/schemas/cities.schema.json). */
+export interface CityEntry {
+  id: string;
+  name: string;
+  path: string;
+}
+
+export interface CityIndex {
+  schema_version: 1;
+  default: string;
+  cities: CityEntry[];
 }
 
 export interface Metrics {

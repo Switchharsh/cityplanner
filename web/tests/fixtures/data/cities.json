@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "default": "munich",
+  "cities": [
+    {
+      "id": "berlin",
+      "name": "Berlin",
+      "path": "berlin"
+    },
+    {
+      "id": "hamburg",
+      "name": "Hamburg",
+      "path": "hamburg"
+    },
+    {
+      "id": "munich",
+      "name": "Munich",
+      "path": "munich"
+    }
+  ]
+}

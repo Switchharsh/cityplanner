@@ -47,7 +47,7 @@ test("loads with fixture data: headline, map, figures, no sample banner, no exte
   const origin = new URL(page.url()).origin;
   const external = requests.filter((u) => !u.startsWith(origin) && !u.startsWith("data:") && !u.startsWith("blob:"));
   expect(external).toEqual([]);
-  expect(requests.some((u) => u.endsWith("/data/traffic.json"))).toBe(false);
+  expect(requests.some((u) => u.endsWith("/traffic.json"))).toBe(false);
 
   const total = [...bytes.values()].reduce((a, b) => a + b, 0);
   console.log(`[${info.project.name}] first view: ${(total / 1024).toFixed(0)} KiB uncompressed over ${bytes.size} responses`);

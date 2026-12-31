@@ -42,7 +42,7 @@ def test_munich_city_keys_are_the_former_code_constants() -> None:
     assert city.sbahn.refs == (*(f"S{i}" for i in range(1, 9)), "S20")
     assert city.kontur_prefix == "kontur_population_DE_"
     assert city.evaluation_report == ROOT / "runs" / "evaluation.json"
-    assert city.web_data == ROOT / "web" / "public" / "data"
+    assert city.web_data == ROOT / "web" / "public" / "data" / "munich"
     assert city.run_config == ROOT / "config" / "run.yaml"
     # The study area moved to the city file; the copy in config/munich.yaml must agree.
     assert fetch.load_study_area(ROOT / "config" / "munich.yaml") == city.study_area

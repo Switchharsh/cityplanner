@@ -1,12 +1,13 @@
 // Method page: static text plus the run identity and modelled mode split from the data files.
 
 import "./style.css";
-import { createDataSource, DataError, isSample } from "./data";
+import { chooseCity, cityHref, requestedCity } from "./cities";
+import { cityBase, createDataSource, DataError, isSample, loadCityIndex } from "./data";
 import { byId, h } from "./dom";
 import { dateTime, integer, percent } from "./format";
 import type { Networks, Summary } from "./types";
 
-const source = createDataSource(`${import.meta.env.BASE_URL}data`);
+const DATA_ROOT = `${import.meta.env.BASE_URL}data`;
 
 function renderRun(s: Summary): void {
   const rows: [string, string][] = [
@@ -44,9 +45,23 @@ function renderModes(n: Networks): void {
 }
 
 async function start(): Promise<void> {
+  const fail = (r: { reason: unknown }) =>
+    h("p", { class: "na", role: "alert" }, r.reason instanceof DataError ? `${r.reason.file} ${r.reason.reason}.` : String(r.reason));
+  // The run figures are for the city in the address (?city=), like the map page.
+  let base: string;
+  try {
+    const choice = chooseCity(await loadCityIndex(DATA_ROOT), requestedCity(location.search));
+    if (!choice.ok) throw new Error(`There are no results for “${choice.requested}”.`);
+    base = cityBase(DATA_ROOT, choice.city);
+    const back = document.querySelector<HTMLAnchorElement>("a.back-link");
+    if (back) back.href = cityHref(new URL("./", location.href).href, choice.city.id);
+  } catch (e) {
+    byId("run").replaceWith(fail({ reason: e }));
+    byId("mode-split").replaceChildren(fail({ reason: e }));
+    return;
+  }
+  const source = createDataSource(base);
   const [s, n] = await Promise.allSettled([source.loadSummary(), source.loadNetworks()]);
-  const fail = (r: PromiseRejectedResult) =>
-    h("p", { class: "na", role: "alert" }, r.reason instanceof DataError ? `${r.reason.file} ${r.reason.reason}.` : "The result files could not be loaded.");
   if (s.status === "fulfilled") renderRun(s.value);
   else byId("run").replaceWith(fail(s));
   if (n.status === "fulfilled") renderModes(n.value);

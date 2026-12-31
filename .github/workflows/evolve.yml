@@ -105,7 +105,7 @@ jobs:
 
       - name: Export and validate website data
         if: steps.active.outputs.finished == 'false'
-        run: uv run metro export --run-dir "${{ steps.active.outputs.run_dir }}" --out web/public/data
+        run: uv run metro export --run-dir "${{ steps.active.outputs.run_dir }}" --out web/public/data/munich
 
       - name: Commit and push
         if: >-

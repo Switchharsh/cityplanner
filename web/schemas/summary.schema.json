@@ -100,6 +100,45 @@
       "type": "array",
       "items": {"type": "string"},
       "description": "Plain-language warnings about missing or stale inputs; empty when all is well"
+    },
+    "seeds": {
+      "description": "Optional (requirement 11.5): spread of the CPU full evaluation over all seeds of this city, from runs/<city>/seeds.json. Absent for a single-seed run. The exported run is the published seed, the one with the lowest full fitness.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "published_seed", "fitness_min", "seeds"],
+      "properties": {
+        "metric": {"type": "string", "minLength": 1},
+        "published_seed": {"type": "integer"},
+        "fitness_min": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "median", "max"],
+          "description": "perceived travel time of the seeds' champions, minutes",
+          "properties": {
+            "min": {"type": "number", "exclusiveMinimum": 0},
+            "median": {"type": "number", "exclusiveMinimum": 0},
+            "max": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "seeds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seed", "run", "generation", "champion_generation", "fitness_min", "champion_wins_full", "overlap"],
+            "properties": {
+              "seed": {"type": "integer"},
+              "run": {"type": "string", "minLength": 1},
+              "generation": {"type": "integer", "minimum": 0},
+              "champion_generation": {"type": "integer", "minimum": 0},
+              "fitness_min": {"type": "number", "exclusiveMinimum": 0},
+              "champion_wins_full": {"type": "boolean"},
+              "overlap": {"$ref": "#/$defs/overlap"}
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

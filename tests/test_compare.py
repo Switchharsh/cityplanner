@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from metro.city import load_city
 from metro.compare import (
     SENSITIVITY_CASES,
     chance_summary,
@@ -94,6 +95,7 @@ def test_headline_neutral() -> None:
         chance_p95=0.4,
         champion_wins_full=False,
         sensitivity_win_share=1.0,
+        city="Munich",
     )
     assert not h.rediscovered and not h.beat
     assert "rediscover" not in h.text.lower() and "beat" not in h.text.lower()
@@ -101,7 +103,11 @@ def test_headline_neutral() -> None:
 
 def test_headline_rediscovered_only() -> None:
     h = headline(
-        station_overlap_real=0.5, chance_p95=0.4, champion_wins_full=True, sensitivity_win_share=0.7
+        station_overlap_real=0.5,
+        chance_p95=0.4,
+        champion_wins_full=True,
+        sensitivity_win_share=0.7,
+        city="Munich",
     )
     assert h.rediscovered and not h.beat
     assert "rediscover" in h.text.lower() and "beat" not in h.text.lower()
@@ -109,7 +115,11 @@ def test_headline_rediscovered_only() -> None:
 
 def test_headline_beat_only() -> None:
     h = headline(
-        station_overlap_real=0.4, chance_p95=0.4, champion_wins_full=True, sensitivity_win_share=0.8
+        station_overlap_real=0.4,
+        chance_p95=0.4,
+        champion_wins_full=True,
+        sensitivity_win_share=0.8,
+        city="Munich",
     )
     assert h.beat and not h.rediscovered  # equal to the 95th percentile is not above it
     assert "beat" in h.text.lower() and "in this simulation" in h.text
@@ -118,7 +128,11 @@ def test_headline_beat_only() -> None:
 
 def test_headline_both() -> None:
     h = headline(
-        station_overlap_real=0.9, chance_p95=0.4, champion_wins_full=True, sensitivity_win_share=0.9
+        station_overlap_real=0.9,
+        chance_p95=0.4,
+        champion_wins_full=True,
+        sensitivity_win_share=0.9,
+        city="Munich",
     )
     assert h.beat and h.rediscovered
     assert "in this simulation" in h.text and "rediscover" in h.text.lower()
@@ -130,8 +144,28 @@ def test_headline_beat_needs_full_win() -> None:
         chance_p95=0.4,
         champion_wins_full=False,
         sensitivity_win_share=1.0,
+        city="Munich",
     )
     assert not h.beat
+
+
+@pytest.mark.parametrize("name", ["munich", "berlin", "hamburg"])
+@pytest.mark.parametrize(
+    ("overlap", "wins", "share"),
+    [(0.1, False, 0.0), (0.9, False, 0.0), (0.1, True, 1.0), (0.9, True, 1.0)],
+)
+def test_headline_names_its_own_city(name: str, overlap: float, wins: bool, share: float) -> None:
+    display = load_city(name).display_name
+    h = headline(
+        station_overlap_real=overlap,
+        chance_p95=0.4,
+        champion_wins_full=wins,
+        sensitivity_win_share=share,
+        city=display,
+    )
+    assert display in h.text
+    others = {"Munich", "Berlin", "Hamburg"} - {display}
+    assert not any(o in h.text for o in others)
 
 
 def test_sensitivity_cases() -> None:

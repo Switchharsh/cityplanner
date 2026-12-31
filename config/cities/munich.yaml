@@ -35,8 +35,8 @@ osm:
     relations: 'relation["route"~"^(train|light_rail)$"]["ref"~"^S[0-9]+$"]'
     refs: [S1, S2, S3, S4, S5, S6, S7, S8, S20]
 
-# Where Munich's outputs have lived since before per-city config.
+# Where Munich's outputs have lived since before per-city config. The website data uses the
+# default folder web/public/data/munich, like every other city (task 18).
 paths:
   evaluation_report: runs/evaluation.json
-  web_data: web/public/data
   run_config: config/run.yaml

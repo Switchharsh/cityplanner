@@ -1,11 +1,13 @@
-// The one place that knows where the data files live. Everything is read from
-// `${base}/<file>` at runtime; a city prefix (task 18) only needs another base,
-// e.g. "/data/berlin".
+// The one place that knows where the data files live. `${root}/cities.json` lists the
+// cities; each city's files are read from `${root}/<city path>/<file>` at runtime, and only
+// for the city the visitor chose (task 18).
 
-import { ShapeError, checkCity, checkNetworks, checkSummary, checkTimeline, checkTraffic } from "./validate";
-import type { FirstView, Networks, Summary, Traffic } from "./types";
+import { ShapeError, checkCities, checkCity, checkNetworks, checkSummary, checkTimeline, checkTraffic } from "./validate";
+import type { CityEntry, CityIndex, FirstView, Networks, Summary, Traffic } from "./types";
 
 export const DEFAULT_BASE = "/data";
+
+export const CITY_INDEX = "cities.json";
 
 export const FIRST_VIEW_FILES = ["summary.json", "networks.json", "timeline.json", "city.geojson"] as const;
 
@@ -79,6 +81,16 @@ export function createDataSource(base: string = DEFAULT_BASE, fetchFn: Fetch = (
       return traffic;
     },
   };
+}
+
+/** The city index, `${root}/cities.json`. */
+export function loadCityIndex(root: string = DEFAULT_BASE, fetchFn: Fetch = (u) => fetch(u)): Promise<CityIndex> {
+  return fetchJson(fetchFn, root, CITY_INDEX, checkCities);
+}
+
+/** Base URL of one city's files. */
+export function cityBase(root: string, city: Pick<CityEntry, "path">): string {
+  return joinUrl(root, city.path);
 }
 
 /** True if any loaded file says it is hand-made sample data. */

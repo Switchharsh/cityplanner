@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Render the 1200x630 share image (og:image) from exported data files.
 //
-//   node scripts/share-image.mjs [--data public/data] [--out public/share.png]
+//   node scripts/share-image.mjs [--data public/data/munich] [--out public/share.png]
 //
 // Uses Playwright's Chromium (npx playwright install chromium) and a plain 2D canvas, so it
 // needs no build and no network. Draws water, main roads, the S-Bahn, the real U-Bahn (warm
@@ -15,7 +15,7 @@ import { chromium } from "@playwright/test";
 const here = dirname(new URL(import.meta.url).pathname);
 const { values } = parseArgs({
   options: {
-    data: { type: "string", default: resolve(here, "../public/data") },
+    data: { type: "string", default: resolve(here, "../public/data/munich") },
     out: { type: "string", default: resolve(here, "../public/share.png") },
   },
 });

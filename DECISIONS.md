@@ -204,6 +204,19 @@ Numbered D1, D2, ... Numbers are never reused.
 - Rings close on their first station; a branched line becomes one service per branch over the shared trunk, each with the line's headway. This overstates trunk frequency. Berlin aliases for differently named stops are in `config/berlin.yaml`.
 - Known data gap: the OSM U6 relations in Berlin list only 24 stops; Kurt-Schumacher-Platz to Alt-Tegel is missing.
 
+## D34. GPU scoring (task 16)
+
+- `src/metro/gpu.py` finds shortest paths per vehicle and per leg between stations by repeated min-plus squaring. It is the same model as the CPU search; only the order of additions differs.
+- torch comes from default PyPI in the optional `gpu` group and is never installed by CI or the nightly run.
+- GPU runs use their own folders (`runs/<city>/gpu-seed-N`) and are refused in the active nightly folder. `state.json` records any device other than cpu (a missing field means cpu), and a run refuses to resume on another device. Champions store the CPU fast fitness; a gap over 0.001 min raises an error.
+- Verified only with torch on the CPU: largest difference from the CPU fast evaluation over 200 Munich networks is 7.1e-15 min. The cloud sandbox has no GPU (`nvidia-smi` not found), so the CUDA path is untested and the task 16.3 timing (at least 3 times faster at population 2,000) is not measured.
+
+## D35. City switch and batch run (task 18)
+
+- Website data per city in `web/public/data/<city>/`, Munich included. `cities.json` is written by `metro export` and validated against `cities.schema.json`. The site loads only the chosen city (`?city=`).
+- `scripts/checkpoint-4.sh`: batch runs go to `runs/<city>/gpu-seed-N`; the pilot is seed 1's first 20 generations. The published champion is the seed with the lowest CPU full fitness in `comparison.json` (ties go to the lower seed). `runs/<city>/seeds.json` holds min, median and max and the overlap per seed; `summary.seeds` is optional.
+- Berlin and Hamburg website tests use made-up fixtures marked `sample: true`; no real pilot results for them exist yet.
+
 ## Later
 
 - Nothing recorded yet.

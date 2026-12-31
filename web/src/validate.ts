@@ -3,7 +3,7 @@
 // failures a visitor would otherwise see as an empty or broken map: a wrong file, a
 // truncated export, a schema version the site does not know, or missing fields.
 
-import type { City, Networks, Summary, Timeline, Traffic } from "./types";
+import type { City, CityIndex, Networks, Summary, Timeline, Traffic } from "./types";
 
 export class ShapeError extends Error {
   constructor(
@@ -112,7 +112,45 @@ export function checkSummary(v: unknown): Summary {
     c.obj(cmp.sensitivity, "comparison.sensitivity");
   }
   c.arr(o.notes, "notes").forEach((n, i) => c.str(n, `notes[${i}]`));
+  if (o.seeds !== undefined) {
+    const sd = c.obj(o.seeds, "seeds");
+    c.num(sd.published_seed, "seeds.published_seed");
+    const f = c.obj(sd.fitness_min, "seeds.fitness_min");
+    for (const k of ["min", "median", "max"]) c.num(f[k], `seeds.fitness_min.${k}`);
+    const runs = c.arr(sd.seeds, "seeds.seeds");
+    if (runs.length === 0) c.fail("seeds.seeds", "is empty");
+    runs.forEach((r, i) => {
+      const e = c.obj(r, `seeds.seeds[${i}]`);
+      c.num(e.seed, `seeds.seeds[${i}].seed`);
+      c.num(e.fitness_min, `seeds.seeds[${i}].fitness_min`);
+      c.num(c.obj(e.overlap, `seeds.seeds[${i}].overlap`).real_stations_matched, `seeds.seeds[${i}].overlap.real_stations_matched`);
+    });
+  }
   return v as Summary;
+}
+
+const CITY_ID = /^[a-z][a-z0-9_-]*$/;
+
+export function checkCities(v: unknown): CityIndex {
+  const c = new Checker("cities.json");
+  const o = c.obj(v, "file");
+  if (o.schema_version !== 1) c.fail("schema_version", `is ${JSON.stringify(o.schema_version)}, this site reads version 1`);
+  const cities = c.arr(o.cities, "cities");
+  if (cities.length === 0) c.fail("cities", "is empty");
+  const ids = new Set<string>();
+  cities.forEach((x, i) => {
+    const e = c.obj(x, `cities[${i}]`);
+    const id = c.str(e.id, `cities[${i}].id`);
+    c.str(e.name, `cities[${i}].name`);
+    const path = c.str(e.path, `cities[${i}].path`);
+    if (!CITY_ID.test(id)) c.fail(`cities[${i}].id`, "should be lower-case letters, digits, - or _");
+    if (!CITY_ID.test(path)) c.fail(`cities[${i}].path`, "should be a folder name");
+    if (ids.has(id)) c.fail(`cities[${i}].id`, `${id} is listed twice`);
+    ids.add(id);
+  });
+  const def = c.str(o.default, "default");
+  if (!ids.has(def)) c.fail("default", `${def} is not in cities`);
+  return v as CityIndex;
 }
 
 export function checkNetworks(v: unknown): Networks {

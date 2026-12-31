@@ -1,16 +1,17 @@
-// Main screen: headline, map with Real / Evolved / Both, timeline, figures sheet.
+// Main screen: city switch, headline, map with Real / Evolved / Both, timeline, figures sheet.
 
 import "./style.css";
 import { lineColour, REAL, SBAHN } from "./colors";
-import { createDataSource, DataError, isSample } from "./data";
+import { chooseCity, cityHref, cityList, requestedCity } from "./cities";
+import { cityBase, createDataSource, DataError, isSample, loadCityIndex, type DataSource } from "./data";
 import { byId, h } from "./dom";
-import { figureRows, overlapLines, sensitivityText } from "./figures";
+import { figureRows, overlapLines, seedSpread, sensitivityText } from "./figures";
 import { costUnits, integer, minutes, NOT_AVAILABLE, people, stationName } from "./format";
 import { linesFC, sbahnLinesFC, sbahnStationsFC, stationsFC, trafficFC } from "./geo";
 import { headlineText, runStatus } from "./headline";
 import type { MapApi, View } from "./map";
 import { evolvedAt, fileNetwork, sortedFrames, frameIndexAt, type DrawNetwork, type DrawStation } from "./timeline";
-import type { FirstView, Frame } from "./types";
+import type { CityEntry, CityIndex, FirstView, Frame } from "./types";
 
 type Kind = "real" | "evolved" | "sbahn";
 interface StationRef {
@@ -23,33 +24,121 @@ function label(r: StationRef): string {
   return r.kind === "evolved" && !r.st.name?.trim() ? `Evolved station ${r.st.id}` : stationName(r.st.name, r.st.id);
 }
 
-const source = createDataSource(`${import.meta.env.BASE_URL}data`);
+const DATA_ROOT = `${import.meta.env.BASE_URL}data`;
 const PLAY_STEP_MS = 700;
+const EXPORT_HINT = "The page needs the result files from the latest export. Try reloading the page. If this message stays, the export may not have run yet.";
 
-function showError(message: string, detail: string): void {
+function showError(message: string, ...detail: (string | Node)[]): void {
   const box = byId("error");
-  box.replaceChildren(
-    h("h2", {}, message),
-    h("p", {}, detail),
-    h("p", {}, "The page needs the result files from the latest export. Try reloading the page. If this message stays, the export may not have run yet."),
-  );
+  box.replaceChildren(h("h2", {}, message), ...detail.map((d) => (typeof d === "string" ? h("p", {}, d) : d)));
   box.hidden = false;
   byId("map").hidden = true;
 }
 
-async function start(): Promise<void> {
-  let data: FirstView;
-  try {
-    data = await source.loadFirstView();
-  } catch (e) {
-    byId("headline").textContent = "The results could not be loaded.";
-    const detail = e instanceof DataError ? `${e.file} ${e.reason}.` : String(e);
-    showError("No data to show", detail);
+function clearError(): void {
+  byId("error").hidden = true;
+  byId("error").replaceChildren();
+  byId("map").hidden = false;
+}
+
+function loadFailed(e: unknown): void {
+  byId("headline").textContent = "The results could not be loaded.";
+  byId("run-status").textContent = "";
+  const detail = e instanceof DataError ? `${e.file} ${e.reason}.` : String(e);
+  showError("No data to show", detail, EXPORT_HINT);
+  document.body.dataset.state = "error";
+}
+
+/**
+ * Loads the city index, then only the chosen city's files. Switching city replaces the App;
+ * the address carries ?city= so a view can be shared, and Back returns to the previous city.
+ */
+class CitySwitch {
+  private app: App | null = null;
+  private token = 0;
+  private readonly select = byId<HTMLSelectElement>("city");
+
+  constructor(private readonly index: CityIndex) {}
+
+  init(): void {
+    const { select, index } = this;
+    select.replaceChildren(...index.cities.map((c) => h("option", { value: c.id }, c.name)));
+    select.disabled = index.cities.length < 2;
+    select.addEventListener("change", () => {
+      if (select.value) void this.show(select.value, true);
+    });
+    window.addEventListener("popstate", () => void this.show(requestedCity(location.search), false));
+  }
+
+  async show(requested: string | null, push: boolean): Promise<void> {
+    const my = ++this.token;
+    this.app?.destroy();
+    this.app = null;
+    clearError();
+    const choice = chooseCity(this.index, requested);
+    if (push) history.pushState(null, "", cityHref(location.href, choice.ok ? choice.city.id : (requested ?? "")));
+    if (!choice.ok) {
+      this.missing(choice.requested);
+      return;
+    }
+    const city = choice.city;
+    this.select.value = city.id;
+    this.setLinks(city);
+    document.title = `Metro Evolver: an evolved metro for ${city.name}`;
+    document.body.dataset.state = "loading";
+    document.body.dataset.city = city.id;
+    byId("headline").textContent = `Loading results for ${city.name}…`;
+    byId("run-status").textContent = "";
+    byId("sample-banner").hidden = true;
+    const source = createDataSource(cityBase(DATA_ROOT, city));
+    let data: FirstView;
+    try {
+      data = await source.loadFirstView();
+    } catch (e) {
+      if (my === this.token) loadFailed(e);
+      return;
+    }
+    if (my !== this.token) return; // another city was chosen meanwhile
+    byId("city-status").textContent = `Showing ${city.name}.`;
+    this.app = new App(data, source);
+    await this.app.init();
+  }
+
+  private missing(id: string): void {
+    this.select.selectedIndex = -1;
+    delete document.body.dataset.city;
+    byId("headline").textContent = "There are no results for this city.";
+    byId("run-status").textContent = "";
+    byId("sample-banner").hidden = true;
+    const links = h(
+      "ul",
+      {},
+      ...this.index.cities.map((c) => h("li", {}, h("a", { href: cityHref(location.href, c.id) }, c.name))),
+    );
+    showError(`No data for “${id}”`, `This site has results for ${cityList(this.index)}. Choose one of them:`, links);
+    byId("city-status").textContent = `No data for ${id}.`;
     document.body.dataset.state = "error";
+  }
+
+  /** The Method page shows the same city. */
+  private setLinks(city: CityEntry): void {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("a.method-link")) {
+      a.href = cityHref(new URL("./method.html", location.href).href, city.id);
+    }
+  }
+}
+
+async function start(): Promise<void> {
+  let index: CityIndex;
+  try {
+    index = await loadCityIndex(DATA_ROOT);
+  } catch (e) {
+    loadFailed(e);
     return;
   }
-  const app = new App(data);
-  await app.init();
+  const cities = new CitySwitch(index);
+  cities.init();
+  await cities.show(requestedCity(location.search), false);
 }
 
 class App {
@@ -64,8 +153,15 @@ class App {
   private trafficOn = false;
   private selectedKey: string | null = null;
   private returnFocus: HTMLElement | null = null;
+  // Removes every listener of this App when another city replaces it.
+  private readonly life = new AbortController();
+  private resize: ResizeObserver | null = null;
+  private destroyed = false;
 
-  constructor(private readonly d: FirstView) {
+  constructor(
+    private readonly d: FirstView,
+    private readonly source: DataSource,
+  ) {
     this.frames = sortedFrames(d.timeline);
     const champGen = d.networks.networks.champion.generation;
     this.frameIdx = champGen === null ? this.frames.length - 1 : frameIndexAt(this.frames, champGen);
@@ -73,11 +169,30 @@ class App {
     this.evolved = evolvedAt(d.networks, d.timeline, this.frames[this.frameIdx]);
   }
 
+  /** Stop everything this App started: timer, listeners, map. The DOM stays for the next. */
+  destroy(): void {
+    this.destroyed = true;
+    this.pause();
+    this.life.abort();
+    this.resize?.disconnect();
+    this.returnFocus = null; // keep focus on the city switch
+    this.closeStation();
+    this.mapApi?.map.remove();
+    this.mapApi = null;
+    delete (window as unknown as { __metro?: object }).__metro;
+    delete byId("map").dataset.ready;
+  }
+
   async init(): Promise<void> {
     const { summary, networks, timeline, city } = this.d;
     byId("headline").textContent = headlineText(summary);
-    byId("run-status").textContent = runStatus(summary);
+    byId("run-status").textContent = runStatus(summary) + (summary.seeds ? ` Best of ${summary.seeds.seeds.length} seeds.` : "");
     byId("sample-banner").hidden = !isSample(summary, networks, timeline, city);
+    byId<HTMLInputElement>("traffic").checked = false;
+    byId("traffic-status").textContent = "";
+    for (const b of document.querySelectorAll<HTMLButtonElement>(".view-toggle button")) {
+      b.setAttribute("aria-pressed", String(b.dataset.view === this.view));
+    }
 
     this.renderFigures();
     this.initTimeline();
@@ -94,6 +209,7 @@ class App {
       const { createMap } = await import("./map");
       this.mapApi = createMap(byId("map"), city);
     } catch (e) {
+      if (this.destroyed) return;
       showError("The map could not be drawn", `This browser could not start the map (${String(e)}). The figures below still work.`);
       document.body.dataset.state = "ready";
       return;
@@ -101,6 +217,7 @@ class App {
     const m = this.mapApi;
     m.map.on("error", (ev) => console.error("map error", ev.error));
     await m.ready;
+    if (this.destroyed) return;
     m.setSource("sbahn", sbahnLinesFC(networks));
     m.setSource("sbahn-st", sbahnStationsFC(networks));
     m.setSource("real", linesFC(this.real));
@@ -119,7 +236,7 @@ class App {
       dashed: () => m.map.getPaintProperty("real-lines", "line-dasharray") !== undefined,
     };
     m.map.once("idle", () => {
-      byId("map").dataset.ready = "true";
+      if (!this.destroyed) byId("map").dataset.ready = "true";
     });
     document.body.dataset.state = "ready";
   }
@@ -165,6 +282,15 @@ class App {
       byId("sensitivity").textContent = sensitivityText(summary.comparison);
     }
 
+    const spread = seedSpread(summary.seeds);
+    byId("seeds-wrap").hidden = spread === null;
+    byId("seeds-text").textContent = spread?.summary ?? "";
+    byId("seeds-list").replaceChildren(
+      ...(spread?.rows ?? []).map((r) =>
+        h("li", { class: r.published ? "published" : undefined }, h("span", { class: "ov-label" }, r.label), h("strong", {}, r.value), h("span", { class: "muted" }, r.overlap)),
+      ),
+    );
+
     const notes = summary.notes.filter((n) => n.trim());
     byId("notes-wrap").hidden = notes.length === 0;
     byId("notes").replaceChildren(...notes.map((n) => h("li", {}, n)));
@@ -180,11 +306,16 @@ class App {
     const single = this.frames.length < 2;
     range.disabled = single;
     play.disabled = single;
-    range.addEventListener("input", () => {
-      this.pause();
-      this.setFrame(Number(range.value));
-    });
-    play.addEventListener("click", () => (this.timer === null ? this.play() : this.pause()));
+    const on = { signal: this.life.signal };
+    range.addEventListener(
+      "input",
+      () => {
+        this.pause();
+        this.setFrame(Number(range.value));
+      },
+      on,
+    );
+    play.addEventListener("click", () => (this.timer === null ? this.play() : this.pause()), on);
     this.renderFrameLabel();
   }
 
@@ -246,15 +377,19 @@ class App {
   private initToggle(): void {
     const buttons = [...document.querySelectorAll<HTMLButtonElement>(".view-toggle button")];
     for (const b of buttons) {
-      b.addEventListener("click", () => {
-        this.view = b.dataset.view as View;
-        for (const o of buttons) o.setAttribute("aria-pressed", String(o === b));
-        this.mapApi?.setView(this.view);
-        this.renderLegend();
-        this.renderStationList();
-        if (this.selectedKey && !this.stationVisible(this.selectedKey)) this.closeStation();
-        if (this.trafficOn) void this.drawTraffic();
-      });
+      b.addEventListener(
+        "click",
+        () => {
+          this.view = b.dataset.view as View;
+          for (const o of buttons) o.setAttribute("aria-pressed", String(o === b));
+          this.mapApi?.setView(this.view);
+          this.renderLegend();
+          this.renderStationList();
+          if (this.selectedKey && !this.stationVisible(this.selectedKey)) this.closeStation();
+          if (this.trafficOn) void this.drawTraffic();
+        },
+        { signal: this.life.signal },
+      );
     }
   }
 
@@ -276,37 +411,48 @@ class App {
     // Keep the station panel and map attribution above the sheet on phones.
     const stage = sheet.parentElement!;
     const sync = () => stage.style.setProperty("--sheet-peek", `${sheet.offsetHeight}px`);
-    if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(sheet);
+    if (typeof ResizeObserver === "function") {
+      this.resize = new ResizeObserver(sync);
+      this.resize.observe(sheet);
+    }
     sync();
-    btn.addEventListener("click", () => {
-      const open = btn.getAttribute("aria-expanded") !== "true";
-      btn.setAttribute("aria-expanded", String(open));
-      btn.textContent = open ? "Hide figures" : "Show figures";
-      sheet.classList.toggle("open", open);
-    });
+    btn.addEventListener(
+      "click",
+      () => {
+        const open = btn.getAttribute("aria-expanded") !== "true";
+        btn.setAttribute("aria-expanded", String(open));
+        btn.textContent = open ? "Hide figures" : "Show figures";
+        sheet.classList.toggle("open", open);
+      },
+      { signal: this.life.signal },
+    );
   }
 
   // ---------- traffic ----------
 
   private initTraffic(): void {
     const box = byId<HTMLInputElement>("traffic");
-    box.addEventListener("change", () => {
-      this.trafficOn = box.checked;
-      if (!this.trafficOn) {
-        this.mapApi?.setTraffic(false);
-        byId("traffic-status").textContent = "";
-        return;
-      }
-      void this.drawTraffic();
-    });
+    box.addEventListener(
+      "change",
+      () => {
+        this.trafficOn = box.checked;
+        if (!this.trafficOn) {
+          this.mapApi?.setTraffic(false);
+          byId("traffic-status").textContent = "";
+          return;
+        }
+        void this.drawTraffic();
+      },
+      { signal: this.life.signal },
+    );
   }
 
   private async drawTraffic(): Promise<void> {
     const status = byId("traffic-status");
     status.textContent = "Loading road traffic…";
     try {
-      const t = await source.loadTraffic();
-      if (!this.trafficOn) return;
+      const t = await this.source.loadTraffic();
+      if (!this.trafficOn || this.destroyed) return;
       const key = this.view === "real" ? "real" : "champion";
       const fc = trafficFC(t, key);
       if (!fc) {
@@ -321,6 +467,7 @@ class App {
       const congested = fc.features.filter((f) => f.properties.congested).length;
       status.textContent = `Peak-hour road load with ${which}. Pale wide roads are over capacity (${integer(congested)} of ${integer(fc.features.length)} roads).`;
     } catch (e) {
+      if (this.destroyed) return;
       status.textContent = e instanceof DataError ? `Road traffic could not be loaded: ${e.file} ${e.reason}.` : "Road traffic could not be loaded.";
       this.mapApi?.setTraffic(false);
     }
@@ -349,10 +496,15 @@ class App {
   }
 
   private initStationPanel(): void {
-    byId("station-close").addEventListener("click", () => this.closeStation());
-    byId("station").addEventListener("keydown", (e) => {
-      if (e.key === "Escape") this.closeStation();
-    });
+    const on = { signal: this.life.signal };
+    byId("station-close").addEventListener("click", () => this.closeStation(), on);
+    byId("station").addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Escape") this.closeStation();
+      },
+      on,
+    );
   }
 
   private openStation(key: string, fromKeyboard: boolean, focus = true): void {

@@ -23,9 +23,16 @@
       <div class="brand-row">
         <span class="brand">Metro Evolver</span>
         <nav aria-label="Site">
-          <a href="./method.html">Method</a>
+          <a href="./method.html" class="method-link">Method</a>
           <a href="https://github.com/Switchharsh/cityplanner">Source code</a>
         </nav>
+      </div>
+      <div class="city-row">
+        <label for="city">City</label>
+        <select id="city" disabled>
+          <option value="">Loading…</option>
+        </select>
+        <span id="city-status" class="sr-only" role="status" aria-live="polite"></span>
       </div>
       <h1 id="headline">Loading results…</h1>
       <p class="note"><strong>An experiment, not planning advice.</strong> <span id="run-status"></span></p>
@@ -97,6 +104,12 @@
           <ul id="overlap" class="overlap"></ul>
           <p id="sensitivity"></p>
 
+          <div id="seeds-wrap" hidden>
+            <h2>Spread over seeds</h2>
+            <p id="seeds-text"></p>
+            <ul id="seeds-list" class="overlap"></ul>
+          </div>
+
           <div id="notes-wrap" hidden>
             <h2>Notes on the data</h2>
             <ul id="notes"></ul>
@@ -108,7 +121,7 @@
           </details>
 
           <p class="muted small">
-            <a href="./method.html">How this works, limits and data credits</a> ·
+            <a href="./method.html" class="method-link">How this works, limits and data credits</a> ·
             <a href="https://github.com/Switchharsh/cityplanner">Source code</a> ·
             Map data © OpenStreetMap contributors
           </p>

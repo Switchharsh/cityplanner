@@ -8,6 +8,14 @@ the one active run folder (design section 10, requirement 8.7). That file belong
 whose config names it in `paths.run_config` (Munich). Other cities, and every city with
 `--run-dir`, use only `--seed` and `--max-minutes` (seed 42 and no time limit by default); the
 default folder is runs/<city>/seed-<seed>.
+
+`--device gpu` scores each generation with `metro.gpu.BatchScorer` on CUDA in this process
+(design section 13, requirement 10). It needs the optional `gpu` dependency group and stops with
+a message if PyTorch or a CUDA GPU is not usable. Such a run has its own folder, by default
+runs/<city>/gpu-seed-<seed>, and is refused in the active run folder of `config/run.yaml`. The
+state records the device, and a run resumes only on the device it was made on. Every new
+champion is scored again with the CPU fast evaluation before it is saved. `--device torch-cpu`
+(not listed in the help) runs the same scorer with PyTorch on the CPU, to check it without a GPU.
 """
 
 from __future__ import annotations
@@ -30,7 +38,15 @@ import yaml
 
 from metro.city import CityError, add_city_argument, load_city
 from metro.evaluate import Evaluator, FloatArray, Study
-from metro.evolve import STATE_FILE, EvolveConfig, load_state, run
+from metro.evolve import (
+    DEFAULT_DEVICE,
+    STATE_FILE,
+    CheckFn,
+    EvolveConfig,
+    FitnessFn,
+    load_state,
+    run,
+)
 from metro.genome import CityInputs, Network
 from metro.snapshot import load_config, param
 
@@ -41,6 +57,8 @@ DEFAULT_POPULATION = EvolveConfig(seed=0).population
 DEFAULT_ELITES = EvolveConfig(seed=0).elites
 RUN_CONFIG = "config/run.yaml"
 HASH_KEYS = ("config_hash", "snapshot_hash")
+TORCH_DEVICES = {"gpu": "cuda", "torch-cpu": "cpu"}  # --device -> torch device
+DEVICES = (DEFAULT_DEVICE, *TORCH_DEVICES)
 
 _WORKER: dict[str, Evaluator] = {}
 
@@ -130,6 +148,25 @@ def replaced_run(run_dir: Path, hashes: dict[str, str]) -> str | None:
     )
 
 
+def other_device(run_dir: Path, device: str) -> str | None:
+    """A refusal message if `run_dir` holds a run made on another device."""
+    if not (run_dir / STATE_FILE).exists():
+        return None
+    made_on = load_state(run_dir).get("device", DEFAULT_DEVICE)
+    if made_on == device:
+        return None
+    return (
+        f"REFUSED: {run_dir} was made with --device {made_on}, not --device {device}. "
+        "A run resumes only on the device it was made on; use another --run-dir."
+    )
+
+
+def _device(text: str) -> str:
+    if text not in DEVICES:
+        raise argparse.ArgumentTypeError("must be cpu or gpu")
+    return text
+
+
 def _positive(text: str) -> float:
     value = float(text)
     if not value > 0:
@@ -156,6 +193,14 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="stop at the first generation boundary after this many minutes; without "
         f"--run-dir the default is max_minutes from {RUN_CONFIG}, otherwise no limit",
+    )
+    p.add_argument(
+        "--device",
+        type=_device,
+        default=DEFAULT_DEVICE,
+        metavar="{cpu,gpu}",
+        help="cpu (default): fast evaluation in worker processes; gpu: score each generation "
+        "on a CUDA GPU (needs `uv sync --extra gpu`), in runs/<city>/gpu-seed-<seed> by default",
     )
     return p
 
@@ -187,8 +232,11 @@ def run_default(argv: Sequence[str] | None = None) -> int:
     seed: int = args.seed if args.seed is not None else (run_cfg["seed"] if run_cfg else 42)
     run_dir: Path
     max_minutes: float | None = args.max_minutes
+    device: str = args.device
     if args.run_dir is not None:
         run_dir = args.run_dir
+    elif device != DEFAULT_DEVICE:
+        run_dir = city.runs_dir / f"{device}-seed-{seed}"
     elif run_cfg is not None:
         if seed != run_cfg["seed"]:
             print(
@@ -212,6 +260,27 @@ def run_default(argv: Sequence[str] | None = None) -> int:
     if (refusal := replaced_run(run_dir, hashes)) is not None:
         print(refusal, file=sys.stderr)  # before the baseline, which would overwrite its cache
         return 1
+    if device != DEFAULT_DEVICE and run_cfg is not None:
+        active = (root / run_cfg["active_run"]).resolve()
+        if Path(run_dir).resolve() == active:
+            print(
+                f"REFUSED: {run_dir} is the active run of {RUN_CONFIG}, which runs on the CPU. "
+                f"--device {device} runs use their own folder, such as "
+                f"{city.runs_dir / f'{device}-seed-{seed}'}.",
+                file=sys.stderr,
+            )
+            return 1
+    if (refusal := other_device(run_dir, device)) is not None:
+        print(refusal, file=sys.stderr)
+        return 1
+    if device != DEFAULT_DEVICE:
+        from metro.gpu import BatchScorer, DeviceError, torch_device
+
+        try:  # before loading the data and the baseline, so an unusable device stops at once
+            torch_device(TORCH_DEVICES[device])
+        except DeviceError as exc:
+            print(f"REFUSED: --device {device}: {exc}", file=sys.stderr)
+            return 1
     start = time.perf_counter()
     config = load_config(city.config_path)
     study = Study.load(snap_path, rail_path, config)
@@ -219,28 +288,17 @@ def run_default(argv: Sequence[str] | None = None) -> int:
     real = [list(line) for line in study.real_u_lines]
     budget = float(ev.u_cost(real).total)
     max_lines = len(real)
+    scorer = None if device == DEFAULT_DEVICE else BatchScorer(ev, TORCH_DEVICES[device])
     loaded = time.perf_counter()
     car = baseline_car(ev, run_dir, hashes)
     ev.freeze(car)
     baseline_done = time.perf_counter()
 
-    for var in BLAS_VARS:
-        os.environ[var] = "1"
-    with ProcessPoolExecutor(
-        max_workers=args.workers,
-        mp_context=get_context("spawn"),
-        initializer=_init_worker,
-        initargs=(str(snap_path), str(rail_path), dict(config), str(run_dir / BASELINE_FILE)),
-    ) as pool:
+    def cost(net: Network) -> float:
+        return float(ev.u_cost(net).total)
 
-        def fitness(nets: list[Network]) -> list[float]:
-            chunk = max(1, len(nets) // (4 * args.workers))
-            return list(pool.map(_fast_job, nets, chunksize=chunk))
-
-        def cost(net: Network) -> float:
-            return float(ev.u_cost(net).total)
-
-        state = run(
+    def evolve(fitness: FitnessFn, champion_fitness: CheckFn | None = None) -> dict[str, Any]:
+        return run(
             city_inputs(study, config),
             budget=budget,
             max_lines=max_lines,
@@ -252,7 +310,31 @@ def run_default(argv: Sequence[str] | None = None) -> int:
             config_hash=hashes["config_hash"],
             snapshot_hash=hashes["snapshot_hash"],
             deadline=deadline,
+            device=device,
+            champion_fitness=champion_fitness,
         )
+
+    if scorer is not None:
+
+        def cpu_fast(net: Network) -> float:
+            return float(ev.fast(net).fitness)
+
+        state = evolve(scorer.score, cpu_fast)
+    else:
+        for var in BLAS_VARS:
+            os.environ[var] = "1"
+        with ProcessPoolExecutor(
+            max_workers=args.workers,
+            mp_context=get_context("spawn"),
+            initializer=_init_worker,
+            initargs=(str(snap_path), str(rail_path), dict(config), str(run_dir / BASELINE_FILE)),
+        ) as pool:
+
+            def fitness(nets: list[Network]) -> list[float]:
+                chunk = max(1, len(nets) // (4 * args.workers))
+                return list(pool.map(_fast_job, nets, chunksize=chunk))
+
+            state = evolve(fitness)
     done = time.perf_counter()
     champion = state["champion"]
     print(
@@ -267,6 +349,7 @@ def run_default(argv: Sequence[str] | None = None) -> int:
                 "champion_fitness": None if champion is None else champion["fitness"],
                 "budget": budget,
                 "max_lines": max_lines,
+                **({} if device == DEFAULT_DEVICE else {"device": device}),
                 "seconds": {
                     "load": round(loaded - start, 1),
                     "baseline": round(baseline_done - loaded, 1),

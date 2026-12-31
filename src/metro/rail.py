@@ -43,6 +43,20 @@ def _wait(headways: Sequence[float]) -> float:
     return 0.5 / sum(1.0 / h for h in headways)
 
 
+@dataclass(frozen=True)
+class RailGraph:
+    """The node graph that `station_times` searches.
+
+    edges: minutes per (from, to) node pair. vehicles: for each platform or common-lines node,
+    its station and its vehicle: ("line", line index) or ("set", sorted line indices).
+    """
+
+    n_stations: int
+    n_nodes: int
+    edges: dict[tuple[int, int], float]
+    vehicles: dict[int, tuple[int, tuple[str, tuple[int, ...]]]]
+
+
 def station_times(
     n_stations: int,
     lines: Sequence[RailLine],
@@ -68,7 +82,30 @@ def station_times(
     n = n_stations
     if n == 0:
         return np.zeros((0, 0), dtype=np.float64)
+    graph = rail_graph(
+        n,
+        lines,
+        boarding_penalty_min=boarding_penalty_min,
+        transfer_penalty_min=transfer_penalty_min,
+    )
+    edges = graph.edges
+    rows = np.array([a for a, _ in edges], dtype=np.int64)
+    cols = np.array([b for _, b in edges], dtype=np.int64)
+    weights = np.array(list(edges.values()), dtype=np.float64)
+    matrix = csr_matrix((weights, (rows, cols)), shape=(graph.n_nodes, graph.n_nodes))
+    dist = dijkstra(matrix, directed=True, indices=np.arange(n))
+    return np.asarray(dist[:, n : 2 * n], dtype=np.float64)
 
+
+def rail_graph(
+    n_stations: int,
+    lines: Sequence[RailLine],
+    *,
+    boarding_penalty_min: float,
+    transfer_penalty_min: float,
+) -> RailGraph:
+    """The node graph of `station_times`, described there."""
+    n = n_stations
     platform: dict[tuple[int, int], int] = {}
     for line_index, line in enumerate(lines):
         for station in line.stations:
@@ -141,13 +178,12 @@ def station_times(
                 if node_a != node_b:
                     add(node_a, node_b, wait_b + boarding_penalty_min + transfer_penalty_min)
 
-    n_nodes = 2 * n + len(platform) + len(common)
-    rows = np.array([a for a, _ in edges], dtype=np.int64)
-    cols = np.array([b for _, b in edges], dtype=np.int64)
-    weights = np.array(list(edges.values()), dtype=np.float64)
-    graph = csr_matrix((weights, (rows, cols)), shape=(n_nodes, n_nodes))
-    dist = dijkstra(graph, directed=True, indices=np.arange(n))
-    return np.asarray(dist[:, n : 2 * n], dtype=np.float64)
+    vehicles: dict[int, tuple[int, tuple[str, tuple[int, ...]]]] = {}
+    for (station, line_index), node in platform.items():
+        vehicles[node] = (station, ("line", (line_index,)))
+    for (station, line_set), node in common.items():
+        vehicles[node] = (station, ("set", tuple(sorted(line_set))))
+    return RailGraph(n, 2 * n + len(platform) + len(common), edges, vehicles)
 
 
 def access_times(

@@ -1,7 +1,7 @@
 // Comparison figures (Req 9.4) and overlap text, as plain data for the sheet.
 
 import { costUnits, km, minutes, percent, NOT_AVAILABLE } from "./format";
-import type { Comparison, Metrics, Networks, Spread } from "./types";
+import type { Comparison, Metrics, Networks, Seeds, Spread } from "./types";
 
 export interface FigureRow {
   label: string;
@@ -69,4 +69,27 @@ export function sensitivityText(c: Comparison | null | undefined): string {
   if (!c?.sensitivity) return NOT_AVAILABLE;
   const n = c.sensitivity.cases?.length ?? 0;
   return `In this simulation the evolved network beats the real one in ${percent(c.sensitivity.champion_win_share, 0)} of ${n} cases with one assumption raised or lowered by 30%.`;
+}
+
+export interface SeedSpread {
+  summary: string;
+  rows: { label: string; value: string; overlap: string; published: boolean }[];
+}
+
+/** The spread over seeds beside the published champion (Req 11.5), or null without one. */
+export function seedSpread(s: Seeds | null | undefined): SeedSpread | null {
+  if (!s || !s.seeds?.length) return null;
+  const n = s.seeds.length;
+  const f = s.fitness_min;
+  return {
+    summary:
+      `The map shows the best of ${n} ${n === 1 ? "seed" : "seeds"} (seed ${s.published_seed}), each evolved from a different random start. ` +
+      `Perceived travel time of their champions in the full evaluation: best ${minutes(f.min, 2)}, median ${minutes(f.median, 2)}, worst ${minutes(f.max, 2)}.`,
+    rows: s.seeds.map((e) => ({
+      label: `Seed ${e.seed}${e.seed === s.published_seed ? " (shown)" : ""}`,
+      value: minutes(e.fitness_min, 2),
+      overlap: `${percent(e.overlap?.real_stations_matched, 0)} of real stations matched`,
+      published: e.seed === s.published_seed,
+    })),
+  };
 }

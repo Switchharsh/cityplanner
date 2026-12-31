@@ -41,8 +41,12 @@ STATE_FILE = "state.json"
 HISTORY_FILE = "history.jsonl"
 CHAMPION_DIR = "champions"
 
+CHAMPION_TOL_MIN = 0.001  # largest allowed gap between device and CPU fitness of a champion
+DEFAULT_DEVICE = "cpu"
+
 CostFn = Callable[[Network], float]
 FitnessFn = Callable[[list[Network]], list[float]]
+CheckFn = Callable[[Network], float]
 
 
 @dataclass(frozen=True)
@@ -219,11 +223,19 @@ def run(
     snapshot_hash: str,
     deadline: float | None = None,
     clock: Callable[[], float] = time.monotonic,
+    device: str = DEFAULT_DEVICE,
+    champion_fitness: CheckFn | None = None,
 ) -> dict[str, Any]:
     """Evolve until the state reaches `generations` or the run is finished. Returns the state.
 
     Resumes from `run_dir/state.json` if it exists; refuses (ValueError) if the configuration
-    hash, snapshot hash, evolution settings, budget or line limit differ.
+    hash, snapshot hash, evolution settings, budget, line limit or device differ.
+
+    `device` names where `fitness` runs. A run on another device than "cpu" stores it in the
+    state as `device`; a state without it was made on "cpu". With `champion_fitness` (the CPU
+    fast evaluation), every new champion is scored again by it before it is saved: the
+    champion stores that value as `fitness` and the device value as `device_fitness`, and a
+    gap over `CHAMPION_TOL_MIN` minutes raises RuntimeError.
 
     With `deadline` (a `clock()` value, by default `time.monotonic`), no new generation starts
     once `clock() >= deadline`. The check sits only between generations, so the saved state is
@@ -253,6 +265,11 @@ def run(
         for key, value in expected.items():
             if state.get(key) != value:
                 raise ValueError(f"cannot resume {run_dir}: {key} differs")
+        made_on = state.get("device", DEFAULT_DEVICE)
+        if made_on != device:
+            raise ValueError(
+                f"cannot resume {run_dir}: it was made on device {made_on!r}, not {device!r}"
+            )
         for net, fit in zip(state["population"], state["fitness"], strict=True):
             cache.setdefault(genome_hash(net), float(fit))
         history = _history_lines(run_dir, int(state["generation"]))
@@ -277,13 +294,27 @@ def run(
             "stagnation_reference": None,
             "finished": False,
         }
+        if device != DEFAULT_DEVICE:
+            state["device"] = device
         _write_atomic(run_dir / HISTORY_FILE, "")
         _write_atomic(run_dir / STATE_FILE, _dump(state))
 
     while int(state["generation"]) < generations and not state["finished"]:
         if deadline is not None and clock() >= deadline:
             break
-        state = _step(state, city, budget, max_lines, cost, fitness, check, cache, config, run_dir)
+        state = _step(
+            state,
+            city,
+            budget,
+            max_lines,
+            cost,
+            fitness,
+            check,
+            cache,
+            config,
+            run_dir,
+            champion_fitness,
+        )
     return state
 
 
@@ -298,6 +329,7 @@ def _step(
     cache: dict[str, float],
     config: EvolveConfig,
     run_dir: Path,
+    champion_fitness: CheckFn | None = None,
 ) -> dict[str, Any]:
     gen = int(state["generation"]) + 1
     parents: list[Network] = state["population"]
@@ -315,7 +347,10 @@ def _step(
 
     stagnation = int(state["stagnation"])
     reference = state["stagnation_reference"]
-    improved = champion is None or best_fit < float(champion["fitness"])
+    # On another device the champion's `fitness` is its CPU value; compare like with like.
+    improved = champion is None or best_fit < float(
+        champion.get("device_fitness", champion["fitness"])
+    )
     if improved:
         champion = {
             "generation": gen,
@@ -323,6 +358,15 @@ def _step(
             "lines": [list(line) for line in best_net],
             "hash": best_hash,
         }
+        if champion_fitness is not None:
+            cpu_fit = float(champion_fitness([list(line) for line in best_net]))
+            if not abs(cpu_fit - best_fit) <= CHAMPION_TOL_MIN:
+                raise RuntimeError(
+                    f"champion of generation {gen}: device fitness {best_fit!r} and CPU fast "
+                    f"fitness {cpu_fit!r} differ by more than {CHAMPION_TOL_MIN} min"
+                )
+            champion["fitness"] = cpu_fit
+            champion["device_fitness"] = best_fit
         _write_atomic(run_dir / CHAMPION_DIR / f"gen-{gen:05d}.json", _dump(champion))
     assert champion is not None
     champ_fit = float(champion["fitness"])
