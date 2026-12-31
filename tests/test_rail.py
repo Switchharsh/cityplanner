@@ -96,3 +96,65 @@ def test_shared_pair_with_different_lengths_is_rejected() -> None:
     b = RailLine((1, 0), (900.0,), speed_kmh=45, dwell_s=30, headway_min=5)
     with pytest.raises(ValueError):
         network_cost([a, b])
+
+
+# Common lines. Track 1000 m at 60 km/h with no dwell is a 1-minute ride per hop.
+def _line(stations: tuple[int, ...], headway: float) -> RailLine:
+    return RailLine(
+        stations, (1000.0,) * (len(stations) - 1), speed_kmh=60, dwell_s=0, headway_min=headway
+    )
+
+
+def test_two_lines_on_a_shared_pair_halve_the_combined_headway() -> None:
+    # A and B both run 0 -> 1 every 10 min: the first train comes after 1 / (2 / 10) / 2 = 2.5.
+    a = _line((0, 1, 2), 10)
+    b = _line((0, 1, 3), 10)
+    times = station_times(4, [a, b], boarding_penalty_min=1.0, transfer_penalty_min=4.0)
+    assert times[0, 1] == pytest.approx(2.5 + 1.0 + 1.0)
+    assert times[1, 0] == pytest.approx(2.5 + 1.0 + 1.0)
+    # Unequal headways 10 and 5: 1 / (1/10 + 1/5) / 2.
+    c = _line((0, 1, 3), 5)
+    times = station_times(4, [a, c], boarding_penalty_min=1.0, transfer_penalty_min=4.0)
+    assert times[0, 1] == pytest.approx(1 / (1 / 10 + 1 / 5) / 2 + 1.0 + 1.0)
+
+
+def test_single_line_waits_half_its_headway() -> None:
+    times = station_times(
+        3, [_line((0, 1, 2), 10)], boarding_penalty_min=1.0, transfer_penalty_min=4.0
+    )
+    assert times[0, 1] == pytest.approx(5.0 + 1.0 + 1.0)
+    assert times[0, 2] == pytest.approx(5.0 + 1.0 + 2.0)
+
+
+def test_common_lines_continue_over_the_whole_shared_section() -> None:
+    # 0 -> 2 is shared by both lines on both hops, so no transfer even with a huge penalty.
+    a = _line((0, 1, 2, 3), 10)
+    b = _line((0, 1, 2, 4), 10)
+    times = station_times(5, [a, b], boarding_penalty_min=1.0, transfer_penalty_min=1000.0)
+    assert times[0, 2] == pytest.approx(2.5 + 1.0 + 2.0)
+    # Beyond the shared section only A reaches 3: board A at its own headway, no transfer.
+    assert times[0, 3] == pytest.approx(5.0 + 1.0 + 3.0)
+
+
+def test_leaving_the_shared_section_onto_another_line_pays_the_transfer() -> None:
+    # A and B share 0-1-2. C runs 2 -> 3. Any route 0 -> 3 changes line at 2.
+    a = _line((0, 1, 2), 10)
+    b = _line((0, 1, 2), 10)
+    c = _line((2, 3), 10)
+    for transfer in (0.0, 4.0, 100.0):
+        times = station_times(4, [a, b, c], boarding_penalty_min=1.0, transfer_penalty_min=transfer)
+        expected = (2.5 + 1.0 + 2.0) + (5.0 + 1.0 + transfer) + 1.0
+        assert times[0, 3] == pytest.approx(expected)
+
+
+def test_common_wait_needs_the_lines_to_run_between_the_same_neighbours() -> None:
+    # A and B both stop at 0 and 2, but B also stops at 1 between them: no common hop 0 -> 2.
+    a = RailLine((0, 2), (2000.0,), speed_kmh=60, dwell_s=0, headway_min=10)
+    b = _line((0, 1, 2), 10)
+    times = station_times(3, [a, b], boarding_penalty_min=1.0, transfer_penalty_min=4.0)
+    assert times[0, 2] == pytest.approx(5.0 + 1.0 + 2.0)
+
+
+def test_nonpositive_headway_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        RailLine((0, 1), (1000.0,), speed_kmh=45, dwell_s=30, headway_min=0)

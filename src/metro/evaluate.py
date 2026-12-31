@@ -58,6 +58,7 @@ PARAMETERS: tuple[str, ...] = (
     "boarding_penalty_min",
     "transfer_penalty_min",
     "interchange_radius_m",
+    "car_peak_time_factor",
 )
 
 
@@ -155,7 +156,9 @@ class Study:
             zone_nodes=zone_nodes,
             straight_km=straight_km,
             trips=np.asarray(trips, dtype=np.float64),
-            network=network_from_snapshot(network_doc),
+            network=network_from_snapshot(
+                network_doc, peak_time_factor=param(config, "car_peak_time_factor")
+            ),
             candidate_xy=candidate_xy,
             s_xy=s_xy,
             s_lines=tuple(s_lines),

@@ -75,19 +75,28 @@ SNAPSHOT_B = 0.15
 SNAPSHOT_POWER = 4.0
 
 
-def network_from_snapshot(network_doc: Mapping[str, Any]) -> Network:
+CONNECTOR_CLASS = "connector"
+
+
+def network_from_snapshot(
+    network_doc: Mapping[str, Any], *, peak_time_factor: float = 1.0
+) -> Network:
     """Road network of snapshot.json. Nodes from `n_road_nodes` on are zone nodes, and no
     trip may pass through them.
 
     Each link is [tail, head, length_m, speed_kmh, lanes, road_class, capacity_vph, coords].
-    Free-flow time is length / speed, in minutes.
+    Free-flow time is length / speed, in minutes, times `peak_time_factor` on every link
+    except zone connectors. The BPR congestion term applies on top of that time.
     """
+    if peak_time_factor <= 0:
+        raise ValueError(f"peak_time_factor must be positive, got {peak_time_factor}")
     nodes = network_doc["nodes"]
     road_nodes = int(network_doc["n_road_nodes"])
     links = network_doc["links"]
     length = [float(link[2]) for link in links]
     speed = [float(link[3]) for link in links]
-    free_flow = [m / (v * 1000.0 / 60.0) for m, v in zip(length, speed, strict=True)]
+    factor = [1.0 if link[5] == CONNECTOR_CLASS else peak_time_factor for link in links]
+    free_flow = [m / (v * 1000.0 / 60.0) * f for m, v, f in zip(length, speed, factor, strict=True)]
     m = len(links)
     return Network(
         n_nodes=len(nodes),

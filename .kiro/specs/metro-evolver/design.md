@@ -105,6 +105,7 @@ Build a graph with one node per station and line, plus a street node per station
 - Riding edge: track distance / speed, plus dwell time
 - Alighting edge: zero
 - Transfer: alight, then board, plus `transfer_penalty`
+- Common lines: where several lines run between the same two neighbouring stations, a traveller may board whichever of them comes first, so the wait there is half the combined headway, 1 / sum(1 / headway_i) / 2 (one line: half its headway). Riding on as "any of these lines" continues while all of them serve the next hop; changing to a single line or another line set is a transfer.
 
 Every U-Bahn line, real or evolved, gets the same speed, dwell and headway. The S-Bahn has its own values.
 
@@ -127,7 +128,7 @@ Put these in `config/munich.yaml` with `status: assumption` until a source is ad
 | theta (per minute) | 0.10 | | ubahn_headway_min | 5 |
 | walk_kmh | 4.8 | | sbahn_speed_kmh | 60 |
 | cycle_kmh | 15 | | sbahn_dwell_s | 40 |
-| car_constant_min (parking, access) | 10 | | sbahn_headway_min | 20 |
+| car_constant_min (parking, access) | 10 | | sbahn_headway_min | 10 (was 20, D28) |
 | cycle_constant_min | 5 | | boarding_penalty_min | 1 |
 | car_occupancy | 1.2 | | transfer_penalty_min | 4 |
 | max_access_m (straight line) | 1200 | | min_station_spacing_m | 500 |

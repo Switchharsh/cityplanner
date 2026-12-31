@@ -34,6 +34,13 @@ class RailLine:
             )
         if self.speed_kmh <= 0:
             raise ValueError(f"speed_kmh must be positive, got {self.speed_kmh}")
+        if self.headway_min <= 0:
+            raise ValueError(f"headway_min must be positive, got {self.headway_min}")
+
+
+def _wait(headways: Sequence[float]) -> float:
+    """Expected wait for the first of several lines: half the combined headway."""
+    return 0.5 / sum(1.0 / h for h in headways)
 
 
 def station_times(
@@ -45,7 +52,16 @@ def station_times(
 ) -> FloatArray:
     """Street-to-street rail times in minutes. Entry: boarding. Exit: alighting.
 
-    Nodes: ENTRY(s) = s, EXIT(s) = n + s, then one platform node per (station, line).
+    Nodes: ENTRY(s) = s, EXIT(s) = n + s, then one platform node per (station, line), then
+    one common-lines node per (station, line set).
+
+    Common lines (design 4.3): a line set is the set of lines that run between one pair of
+    neighbouring stations, if it has two or more lines. A traveller may board whichever line
+    of a set comes first. The wait is half the combined headway, 1 / sum(1 / h_i) / 2, and the
+    ride is the frequency-weighted mean of the lines' rides. Riding as a set continues over
+    every hop that all lines of the set serve. Changing from a set to one line or to another
+    set is a transfer, because the traveller may be on any line of the set.
+
     ENTRY nodes only leave and EXIT nodes only arrive, so a trip cannot alight and board
     again through the street without paying the transfer penalty.
     """
@@ -61,7 +77,6 @@ def station_times(
             key = (station, line_index)
             if key not in platform:
                 platform[key] = 2 * n + len(platform)
-    n_nodes = 2 * n + len(platform)
 
     # Keep the minimum weight for each (row, column) pair. Sparse construction would sum them.
     edges: dict[tuple[int, int], float] = {}
@@ -70,29 +85,63 @@ def station_times(
         if minutes < edges.get((a, b), np.inf):
             edges[(a, b)] = minutes
 
+    # Ride minutes of each line between each pair of neighbouring stations (either direction).
+    hop_rides: dict[tuple[int, int], dict[int, float]] = {}
     for line_index, line in enumerate(lines):
-        boarding = line.headway_min / 2 + boarding_penalty_min
         dwell_min = line.dwell_s / 60
         for station in line.stations:
-            add(station, platform[(station, line_index)], boarding)
+            add(
+                station,
+                platform[(station, line_index)],
+                line.headway_min / 2 + boarding_penalty_min,
+            )
             add(platform[(station, line_index)], n + station, 0.0)
         for a, b, track in zip(line.stations, line.stations[1:], line.track_m, strict=False):
             ride = track * 60 / (line.speed_kmh * 1000) + dwell_min
             add(platform[(a, line_index)], platform[(b, line_index)], ride)
             add(platform[(b, line_index)], platform[(a, line_index)], ride)
+            rides = hop_rides.setdefault((min(a, b), max(a, b)), {})
+            rides[line_index] = min(ride, rides.get(line_index, np.inf))
 
-    served: dict[int, list[tuple[int, int]]] = {}
+    line_sets = {frozenset(rides) for rides in hop_rides.values() if len(rides) >= 2}
+    set_wait = {s: _wait([lines[i].headway_min for i in s]) for s in line_sets}
+    common: dict[tuple[int, frozenset[int]], int] = {}
+
+    def common_node(station: int, line_set: frozenset[int]) -> int:
+        key = (station, line_set)
+        if key not in common:
+            common[key] = 2 * n + len(platform) + len(common)
+        return common[key]
+
+    for (a, b), rides in hop_rides.items():
+        if len(rides) < 2:
+            continue
+        for line_set in line_sets:
+            if not line_set <= rides.keys():
+                continue
+            freq = {i: 1.0 / lines[i].headway_min for i in line_set}
+            ride = sum(f * rides[i] for i, f in freq.items()) / sum(freq.values())
+            node_a = common_node(a, line_set)
+            node_b = common_node(b, line_set)
+            add(node_a, node_b, ride)
+            add(node_b, node_a, ride)
+
+    # Vehicle nodes at each station with the wait to board them.
+    served: dict[int, list[tuple[int, float]]] = {}
     for (station, line_index), node in platform.items():
-        served.setdefault(station, []).append((line_index, node))
+        served.setdefault(station, []).append((node, lines[line_index].headway_min / 2))
+    for (station, line_set), node in common.items():
+        wait = set_wait[line_set]
+        add(station, node, wait + boarding_penalty_min)
+        add(node, n + station, 0.0)
+        served.setdefault(station, []).append((node, wait))
     for here in served.values():
-        for line_a, node_a in here:
-            for line_b, node_b in here:
-                if line_a == line_b:
-                    continue
-                headway_b = lines[line_b].headway_min
-                cost = headway_b / 2 + boarding_penalty_min + transfer_penalty_min
-                add(node_a, node_b, cost)
+        for node_a, _ in here:
+            for node_b, wait_b in here:
+                if node_a != node_b:
+                    add(node_a, node_b, wait_b + boarding_penalty_min + transfer_penalty_min)
 
+    n_nodes = 2 * n + len(platform) + len(common)
     rows = np.array([a for a, _ in edges], dtype=np.int64)
     cols = np.array([b for _, b in edges], dtype=np.int64)
     weights = np.array(list(edges.values()), dtype=np.float64)

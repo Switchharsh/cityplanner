@@ -158,6 +158,21 @@ Numbered D1, D2, ... Numbers are never reused.
 - With `--population` below 160, elites keep the design share: `max(1, round(population * 8 / 160))`. Tournament size and the other settings stay at the design values.
 - `pool.map` with chunksize `max(1, batch // (4 * workers))` returns results in input order.
 
+## D28. Model calibration applied (P1-P3, owner approved)
+
+- Diagnosis in `reports/model-calibration.md`. No code bug was found; N3 comes from car volume, not lane defaults.
+- P1: rail uses common-lines waiting (design 4.3). Where several lines run between the same neighbouring stations, the wait is half the combined headway, 1/sum(1/h_i)/2, and the traveller boards the first train. Changing to a single line or another line set is a transfer. This also applies to shared U-Bahn sections, real or evolved.
+- P2: `sbahn_headway_min` 20 -> 10, per IG S-Bahn München Takt10. An upper bound applied to all lines, not per line.
+- P3: `car_peak_time_factor` 1.47 on the free-flow time of all non-connector road links, per TomTom Munich morning rush 20.4 km/h against about 30 km/h modelled. The area TomTom covers is uncertain.
+- Full results: baseline car 56.7%, rail 4.5%; real network car 54.5%, rail 9.7%. Fitness is not comparable with runs before this change.
+- Known limits accepted by the owner: no bus or tram, no trips within a zone, roads tertiary and above only, the three-nearest-nodes connector rule. The remaining gap to the SrV 2023 mode split is accepted.
+
+## D29. Comparison choices (task 9)
+
+- Sensitivity uses fast evaluation. Theta, headway (U and S together) and transfer penalty keep car times frozen at the main baseline. Trips per resident and mean trip distance change the trip matrix, so each of those 4 cases runs its own full baseline and freezes those car times.
+- The station cost case keeps the main fast fitness and recomputes both costs; the champion wins only if its fitness is lower and its cost is within the changed budget.
+- Overlaps use candidate positions; track is straight segments between stops, each stop pair counted once. The champion is the newest `champions/gen-*.json`. Ties count as a loss; overlap equal to the 95th percentile does not count as "Rediscovered".
+
 ## Later
 
 - Nothing recorded yet.

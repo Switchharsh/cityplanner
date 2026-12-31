@@ -1,32 +1,32 @@
 {
   "baseline": {
-    "fitness_min": 18.45456991312573,
-    "iterations": 4,
-    "mean_time_min": 17.44671779557605,
-    "road_gap": 0.0009327465226230091,
-    "seconds": 430.9724698860082,
+    "fitness_min": 20.662213001128944,
+    "iterations": 5,
+    "mean_time_min": 20.88466319665684,
+    "road_gap": 0.0009199611139800329,
+    "seconds": 358.96211989400035,
     "shares": {
-      "car": 0.6376336439514633,
-      "cycle": 0.3031831891386637,
-      "rail": 0.020439492356440905,
-      "walk": 0.03874367455343206
+      "car": 0.5665342794397971,
+      "cycle": 0.3489001293364266,
+      "rail": 0.04470780288979759,
+      "walk": 0.03985778833397878
     }
   },
   "budget": {
-    "line_km": 135.8830253053022,
+    "line_km": 135.8830253053021,
     "source": "U-Bahn lines of rail.json snapped to candidates",
     "stations": 96,
-    "total": 151.91087211015557,
-    "unique_track_km": 90.32256957962532
+    "total": 151.91087211015548,
+    "unique_track_km": 90.3225695796253
   },
   "fast": {
     "fitness_min": {
-      "baseline": 18.45456991312573,
-      "real": 17.966707161387365
+      "baseline": 20.662213001128944,
+      "real": 20.024393938090977
     },
     "median_ms": {
-      "baseline": 65.14424498891458,
-      "real": 73.04349701735191
+      "baseline": 72.04583600105252,
+      "real": 93.91506600150024
     },
     "runs": 5,
     "threads": 1
@@ -37,12 +37,13 @@
     "boarding_penalty_min": 1.0,
     "car_constant_min": 10.0,
     "car_occupancy": 1.2,
+    "car_peak_time_factor": 1.47,
     "cycle_constant_min": 5.0,
     "cycle_kmh": 15.0,
     "interchange_radius_m": 300.0,
     "max_access_m": 1200.0,
     "sbahn_dwell_s": 40.0,
-    "sbahn_headway_min": 20.0,
+    "sbahn_headway_min": 10.0,
     "sbahn_speed_kmh": 60.0,
     "station_offset_m": 350.0,
     "theta": 0.1,
@@ -54,20 +55,20 @@
     "walk_kmh": 4.8
   },
   "real": {
-    "cost_total": 151.91087211015557,
-    "fitness_min": 17.726570505086862,
+    "cost_total": 151.91087211015548,
+    "fitness_min": 19.74765334253145,
     "interchanges": 11,
     "iterations": 4,
     "lines": 8,
-    "mean_time_min": 17.873486838074037,
+    "mean_time_min": 21.30969211127046,
     "real_shared_stations_in_rail_json": 11,
-    "road_gap": 0.000938487678672983,
-    "seconds": 383.22910105000483,
+    "road_gap": 0.000952346199682954,
+    "seconds": 275.1343352980002,
     "shares": {
-      "car": 0.6190423192888612,
-      "cycle": 0.28185839241991223,
-      "rail": 0.06204150560226391,
-      "walk": 0.037057782688962725
+      "car": 0.5454278150148592,
+      "cycle": 0.3197068428460759,
+      "rail": 0.09679495954124899,
+      "walk": 0.03807038259781594
     }
   },
   "road_gap_target": 0.001

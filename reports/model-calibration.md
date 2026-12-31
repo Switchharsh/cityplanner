@@ -283,3 +283,30 @@ Recommendations:
   download was split or incomplete.
 - All fast results hold congestion fixed. Only `car_constant_min` 15 was checked with full
   evaluation.
+
+## Applied
+
+P1, P2 and P3 were approved and applied:
+
+- P1: common-lines waiting in `rail.station_times` and design 4.3. Where several lines run
+  between the same two neighbouring stations, the wait is 1 / sum(1/h_i) / 2 and the ride is
+  the frequency-weighted mean. Riding as "any of these lines" continues over every hop that
+  all of them serve; changing to one line or another line set is a transfer. A single line
+  still waits h/2. Unlike the prototype in `status/logs/diag/exp.py`, a trip that boards
+  the first train does not get to continue on the line of its choice for free.
+- P2: `sbahn_headway_min` 20 -> 10 (upper bound, not per line).
+- P3: `car_peak_time_factor` 1.47 multiplies the free-flow time of every road link except
+  zone connectors, in `roads.network_from_snapshot`; BPR congestion applies on top.
+
+Full evaluation (`metro evaluate`, `runs/evaluation.json`). Shares walk / cycle / car / rail in %:
+
+| Network | Before (full) | After (full) | Fitness before -> after | Iterations, road gap |
+|---|---|---|---|---|
+| Baseline (S only) | 3.9 / 30.3 / 63.8 / 2.0 | 4.0 / 34.9 / 56.7 / 4.5 | 18.45 -> 20.66 | 5, 9.2e-4 |
+| Real (U + S) | 3.7 / 28.2 / 61.9 / 6.2 | 3.8 / 32.0 / 54.5 / 9.7 | 17.73 -> 19.75 | 4, 9.5e-4 |
+
+Fitness rises because every car trip is slower, so it is not comparable with earlier runs.
+Real minus baseline is 0.91 min (was 0.73). As expected from the `car_constant_min` 15 run,
+full car shares are higher than the fast P1+P2+P3 estimate (50.7 / 47.4): 6.0 pp (baseline)
+and 7.1 pp (real), because less car traffic means less congestion. Fast evaluation median:
+72 ms baseline, 94 ms real (was 65 / 73 ms). Full runs took 359 s and 275 s.
