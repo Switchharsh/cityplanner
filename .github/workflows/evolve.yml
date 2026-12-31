@@ -1,0 +1,145 @@
+name: Nightly evolution
+
+# Design section 10, requirement 8. Evolves the active run folder named in config/run.yaml,
+# exports the website data and commits both. Scheduled runs do nothing until
+# `gate.py ready 2` passes (checkpoint 2 approved, no blocking issue). Manual runs skip that
+# check, but commit only if it passes; with commit=false they are a dry run whose results are
+# uploaded as an artifact instead.
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      max_minutes:
+        description: "Minutes before evolution stops at a generation boundary (empty: config/run.yaml)"
+        type: string
+        default: "60"
+      commit:
+        description: "Commit and push the results (false: dry run, results uploaded as an artifact)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evolve
+  cancel-in-progress: false
+
+jobs:
+  evolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      # One worker process per core, one maths-library thread each (as scripts/checkpoint-2.sh).
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      # Scheduled runs check out main; manual runs the branch they were started on.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gate (checkpoint 2 approved, no blocking issue)
+        id: gate
+        run: |
+          if python scripts/gate.py ready 2; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+              echo "::notice::gate.py ready 2 failed: scheduled run ends without evolving"
+            else
+              echo "::notice::gate.py ready 2 failed: manual run evolves but will not commit"
+            fi
+          fi
+
+      - name: Install
+        if: steps.gate.outputs.ok == 'true' || github.event_name != 'schedule'
+        run: uv sync --locked
+
+      - name: Active run
+        id: active
+        if: steps.gate.outputs.ok == 'true' || github.event_name != 'schedule'
+        run: |
+          uv run python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          from metro.pipeline import RUN_CONFIG, load_run_config
+
+          run_dir = load_run_config(Path(RUN_CONFIG))["active_run"]
+          state = Path(run_dir) / "state.json"
+          finished = state.exists() and json.loads(state.read_text(encoding="utf-8"))["finished"]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"run_dir={run_dir}\nfinished={'true' if finished else 'false'}\n")
+          print(f"active run {run_dir}, finished: {finished}")
+          PY
+
+      - name: Validate inputs
+        if: steps.active.outputs.finished == 'false'
+        run: uv run metro validate
+
+      - name: Evolve
+        if: steps.active.outputs.finished == 'false'
+        env:
+          MAX_MINUTES: ${{ inputs.max_minutes }}
+        run: |
+          # The generation target is out of reach on purpose: the run continues night after
+          # night until it is marked finished. Without max_minutes, config/run.yaml applies.
+          args=(--workers "$(nproc)" --generations 1000000)
+          if [ -n "${MAX_MINUTES}" ]; then
+            args+=(--max-minutes "${MAX_MINUTES}")
+          fi
+          uv run metro evolve "${args[@]}"
+
+      - name: Export and validate website data
+        if: steps.active.outputs.finished == 'false'
+        run: uv run metro export --run-dir "${{ steps.active.outputs.run_dir }}" --out web/public/data/munich
+
+      - name: Commit and push
+        if: >-
+          steps.active.outputs.finished == 'false'
+          && steps.gate.outputs.ok == 'true'
+          && (github.event_name == 'schedule' || inputs.commit)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add runs/ web/public/data/
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "Nightly evolution"
+          # gate.py run pushes to the same branch, so pick up its commits first.
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+          if ! python scripts/gate.py ready 2; then
+            echo "::notice::gate.py ready 2 no longer passes after the pull: not pushing"
+            exit 0
+          fi
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      # A manual run that does not commit (dry run, or gate not passed) keeps its results here.
+      - name: Upload uncommitted results
+        if: >-
+          always()
+          && steps.active.outputs.finished == 'false'
+          && github.event_name == 'workflow_dispatch'
+          && (!inputs.commit || steps.gate.outputs.ok != 'true')
+        uses: actions/upload-artifact@v4
+        with:
+          name: evolve-dry-run
+          path: |
+            ${{ steps.active.outputs.run_dir }}
+            web/public/data
+          if-no-files-found: warn

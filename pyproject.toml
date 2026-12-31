@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "metro"
 version = "0.1.0"
 description = "Metro Evolver: evolve a metro network for a city and compare it with the real one."
-readme = "PROGRESS.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "h3>=4.5.1",
@@ -20,9 +20,15 @@ dependencies = [
 [project.scripts]
 metro = "metro.cli:main"
 
+[project.optional-dependencies]
+gpu = [
+    "torch>=2.16.0",
+]
+
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
+    "jsonschema>=4.26.0",
     "mypy>=1.10",
     "pytest>=8.0",
     "ruff>=0.5",
@@ -48,9 +54,15 @@ mypy_path = "src"
 exclude = ["^tests/reference/"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "h3", "h3.*", "shapely", "shapely.*"]
+module = ["scipy.*", "h3", "h3.*", "shapely", "shapely.*", "jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# torch is the optional `gpu` group; mypy must also pass without it.
+module = ["torch", "torch.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "scripts"]
+pythonpath = ["."]
 addopts = "-p no:cacheprovider"

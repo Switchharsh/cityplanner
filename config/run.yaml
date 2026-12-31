@@ -1,0 +1,10 @@
+# The one active evolution run (design section 10, requirement 8.7).
+# `metro evolve` without --run-dir resumes this folder, and the nightly workflow evolves and
+# exports only this folder. If config/munich.yaml or the snapshot changes, `metro evolve`
+# refuses to resume: set a new active_run folder here. The replaced folder stays in git for
+# reference and is never resumed or exported again.
+active_run: runs/munich/seed-42
+seed: 42
+# Evolution stops at the first generation boundary after this many minutes, counted from the
+# start of `metro evolve` (baseline included). `--max-minutes` overrides it.
+max_minutes: 60

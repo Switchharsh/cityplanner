@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from metro.roads import Network, all_or_nothing, assign, beckmann
+from metro.roads import Network, all_or_nothing, assign, beckmann, link_times
 
 
 def test_identical_parallel_links_split_demand_evenly() -> None:
@@ -140,6 +140,28 @@ def test_network_from_snapshot_sets_zone_nodes_and_free_flow_time() -> None:
     assert network.free_flow_time == pytest.approx([1.0, 1.0, 1.0, 0.2])
     assert network.b == pytest.approx([0.15] * 4)
     assert network.power == pytest.approx([4.0] * 4)
+
+
+def test_peak_time_factor_scales_road_links_but_not_connectors() -> None:
+    doc = {
+        "n_road_nodes": 2,
+        "nodes": [[11.5, 48.1], [11.6, 48.1], [11.55, 48.12], [11.56, 48.13]],
+        "links": [
+            [0, 1, 1000.0, 60.0, 1, "primary", 900.0, []],
+            [1, 0, 600.0, 36.0, 1, "tertiary", 900.0, []],
+            [2, 0, 500.0, 30.0, 1, "connector", 100000.0, []],
+            [3, 1, 100.0, 30.0, 1, "connector", 100000.0, []],
+        ],
+    }
+    from metro.roads import network_from_snapshot
+
+    network = network_from_snapshot(doc, peak_time_factor=1.47)
+    assert network.free_flow_time == pytest.approx([1.47, 1.47, 1.0, 0.2])
+    # BPR congestion applies on top of the scaled free-flow time.
+    flows = [900.0, 0.0, 0.0, 0.0]
+    assert link_times(network, flows)[0] == pytest.approx(1.47 * 1.15)
+    with pytest.raises(ValueError):
+        network_from_snapshot(doc, peak_time_factor=0.0)
 
 
 def test_warm_start_reaches_same_objective_as_cold_start() -> None:

@@ -1,0 +1,68 @@
+{
+  "city": "berlin",
+  "files": [
+    {
+      "name": "kontur_population_DE_20261201.gpkg.gz",
+      "source_url": "https://geodata-eu-central-1-kontur-public.s3.amazonaws.com/kontur_datasets/kontur_population_DE_20261201.gpkg.gz",
+      "query": null,
+      "download_date": "2026-12-31T16:59:46+00:00",
+      "licence": "CC BY 4.0 (Kontur Population, via HDX)",
+      "sha256": "a2b31a0a5f808176958d73f79a9d7164188cc73d9aedaca386d0b15435502f08",
+      "size_bytes": 26683529
+    },
+    {
+      "name": "osm_landuse.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"landuse\"~\"^(commercial|retail|industrial)$\"](52.34,13.09,52.68,13.76);\n  relation[\"landuse\"~\"^(commercial|retail|industrial)$\"](52.34,13.09,52.68,13.76);\n  way[\"natural\"=\"water\"](52.34,13.09,52.68,13.76);\n  relation[\"natural\"=\"water\"](52.34,13.09,52.68,13.76);\n  way[\"waterway\"=\"riverbank\"](52.34,13.09,52.68,13.76);\n  relation[\"waterway\"=\"riverbank\"](52.34,13.09,52.68,13.76);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:42+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "aadde5a2bbc6a3fa4f5f97d156ef119f6a8b598cdc2cb13f81dd5e209c105199",
+      "size_bytes": 18393807
+    },
+    {
+      "name": "osm_poi.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"office\"](52.34,13.09,52.68,13.76);\n  way[\"office\"](52.34,13.09,52.68,13.76);\n  node[\"shop\"](52.34,13.09,52.68,13.76);\n  way[\"shop\"](52.34,13.09,52.68,13.76);\n  node[\"amenity\"~\"^(school|university|hospital)$\"](52.34,13.09,52.68,13.76);\n  way[\"amenity\"~\"^(school|university|hospital)$\"](52.34,13.09,52.68,13.76);\n);\nout body center;\n",
+      "download_date": "2026-12-31T16:59:44+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "e0ca0b5a92e40530a040b350fcc22a357269f017d4cf7ff83da86476dbcfcc09",
+      "size_bytes": 15481562
+    },
+    {
+      "name": "osm_rail_sbahn.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"~\"^(train|light_rail)$\"][\"ref\"~\"^S[0-9]+$\"](52.34,13.09,52.68,13.76);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:40+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "afc310155401b4018438940c3329b80ad87908f75de921442faea6cd590203ea",
+      "size_bytes": 6012253
+    },
+    {
+      "name": "osm_rail_subway.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"=\"subway\"](52.34,13.09,52.68,13.76);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:39+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "827d606473d186f16daf623646cfbba28a7ca34c0d65e0547ecdacb2ec8eb727",
+      "size_bytes": 1496248
+    },
+    {
+      "name": "osm_roads.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)(_link)?$\"](52.34,13.09,52.68,13.76);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:38+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "1b2ba4b922cbfa0ead2134587a8e540c7f19fa50fa233704e96efc068395dae3",
+      "size_bytes": 48422651
+    },
+    {
+      "name": "osm_stops.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"station\"~\"^(subway|light_rail)$\"](52.14,12.89,52.88,13.959999999999999);\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"network\"~\"Verkehrsverbund Berlin-Brandenburg|VBB|S-Bahn|U-Bahn\"](52.14,12.89,52.88,13.959999999999999);\n);\nout body;\n",
+      "download_date": "2026-12-31T16:59:34+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "085bae84be3e01684fb7836b7876edc0a75e43dd78aef66b5bef681b63087655",
+      "size_bytes": 366277
+    }
+  ]
+}

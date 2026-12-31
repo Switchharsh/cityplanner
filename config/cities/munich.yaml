@@ -1,0 +1,42 @@
+# City settings for Munich (requirement 11). Model parameters are in config/munich.yaml.
+display_name: Munich
+
+# Study area: a lat/lon box. The fetch step checks that it holds every U-Bahn station with a
+# 2 km margin. Enlarging it is recorded in DECISIONS.md. Must equal study_area in
+# config/munich.yaml (checked when the city is loaded).
+study_area:
+  south: 48.06
+  west: 11.36
+  north: 48.29
+  east: 11.74
+
+# Metric projection for all geometry: ETRS89 / UTM zone 32N.
+projection: EPSG:25832
+
+# Residents in the study area accepted by `metro validate`.
+population:
+  min: 1200000
+  max: 2500000
+
+# Kontur population grid on HDX. The newest .gpkg.gz of the package is downloaded.
+kontur:
+  hdx_package: kontur-population-germany
+  file_prefix: kontur_population_DE_
+
+# OSM rail. `relations` is the Overpass selector for the route relations (the study box is
+# appended); `refs` are the lines kept. `stop_networks` is a regex on the network tag of
+# station nodes, used for stop names.
+osm:
+  stop_networks: "MVV|S-Bahn|U-Bahn"
+  subway:
+    relations: 'relation["route"="subway"]'
+    refs: [U1, U2, U3, U4, U5, U6, U7, U8]
+  sbahn:
+    relations: 'relation["route"~"^(train|light_rail)$"]["ref"~"^S[0-9]+$"]'
+    refs: [S1, S2, S3, S4, S5, S6, S7, S8, S20]
+
+# Where Munich's outputs have lived since before per-city config. The website data uses the
+# default folder web/public/data/munich, like every other city (task 18).
+paths:
+  evaluation_report: runs/evaluation.json
+  run_config: config/run.yaml

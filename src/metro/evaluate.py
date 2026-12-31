@@ -22,13 +22,13 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from metro import snapshot
+from metro.city import City
 from metro.cost import NetworkCost, network_cost
 from metro.demand import estimate_demand
 from metro.modes import shares_and_perceived_time
 from metro.rail import RailLine, access_times, station_times, zone_times
 from metro.roads import Assignment, Network, all_or_nothing, assign, network_from_snapshot, od_times
-from metro.snapshot import load_config, metres, param
+from metro.snapshot import DEFAULT_CRS, load_config, metres, param, snapshot_crs
 
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
@@ -58,6 +58,7 @@ PARAMETERS: tuple[str, ...] = (
     "boarding_penalty_min",
     "transfer_penalty_min",
     "interchange_radius_m",
+    "car_peak_time_factor",
 )
 
 
@@ -71,7 +72,7 @@ class SLine:
 
 @dataclass(frozen=True, eq=False)
 class Study:
-    """Everything the evaluator reads from the data. Positions are EPSG:25832 metres."""
+    """Everything the evaluator reads from the data. Positions: metres, snapshot projection."""
 
     zone_xy: FloatArray  # n x 2
     zone_nodes: IntArray  # road node of each zone
@@ -96,8 +97,9 @@ class Study:
         if len(network_doc["nodes"]) != road_nodes + n:
             raise ValueError("zone nodes must follow the road nodes, one per zone")
         zone_nodes = road_nodes + np.arange(n, dtype=np.int64)
+        crs = snapshot_crs(snap)
         zone_xy = np.asarray(
-            metres([(float(z["lon"]), float(z["lat"])) for z in zones]), dtype=np.float64
+            metres([(float(z["lon"]), float(z["lat"])) for z in zones], crs), dtype=np.float64
         ).reshape(-1, 2)
         diff = zone_xy[:, None, :] - zone_xy[None, :, :]
         straight_km = np.hypot(diff[..., 0], diff[..., 1]) / 1000.0
@@ -107,14 +109,14 @@ class Study:
         if [int(cand["id"]) for cand in cands] != list(range(len(cands))):
             raise ValueError("candidate ids must run from 0 to m-1")
         candidate_xy = np.asarray(
-            metres([(float(c["lon"]), float(c["lat"])) for c in cands]), dtype=np.float64
+            metres([(float(c["lon"]), float(c["lat"])) for c in cands], crs), dtype=np.float64
         ).reshape(-1, 2)
 
         rail = json.loads(rail_path.read_text(encoding="utf-8"))
         stations = {int(s["id"]): s for s in rail["stations"]}
         station_ids = list(stations)
         station_xy_list = metres(
-            [(float(stations[i]["lon"]), float(stations[i]["lat"])) for i in station_ids]
+            [(float(stations[i]["lon"]), float(stations[i]["lat"])) for i in station_ids], crs
         )
         xy_by_id = dict(zip(station_ids, station_xy_list, strict=True))
 
@@ -122,14 +124,21 @@ class Study:
         s_lines: list[SLine] = []
         real_u: list[tuple[int, ...]] = []
         for line in rail["lines"]:
-            ids, tracks = _running_order(
-                str(line["ref"]), [int(x) for x in line["stations"]], xy_by_id, line["edges"]
+            if line["system"] not in ("S", "U"):
+                raise ValueError(f"line {line['ref']} has unknown system {line['system']!r}")
+            services = _running_orders(
+                str(line["ref"]),
+                [int(x) for x in line["stations"]],
+                xy_by_id,
+                line["edges"],
+                crs,
             )
-            if line["system"] == "S":
-                for sid in ids:
-                    s_index.setdefault(sid, len(s_index))
-                s_lines.append(SLine(tuple(s_index[sid] for sid in ids), tracks))
-            elif line["system"] == "U":
+            for ids, tracks in services:
+                if line["system"] == "S":
+                    for sid in ids:
+                        s_index.setdefault(sid, len(s_index))
+                    s_lines.append(SLine(tuple(s_index[sid] for sid in ids), tracks))
+                    continue
                 cand_ids: list[int] = []
                 for sid in ids:
                     cid = stations[sid].get("candidate_id")
@@ -141,8 +150,6 @@ class Study:
                     if not cand_ids or cand_ids[-1] != cand:
                         cand_ids.append(cand)
                 real_u.append(tuple(cand_ids))
-            else:
-                raise ValueError(f"line {line['ref']} has unknown system {line['system']!r}")
 
         u_refs = {str(x["ref"]) for x in rail["lines"] if x["system"] == "U"}
         s_refs = {str(x["ref"]) for x in rail["lines"] if x["system"] == "S"}
@@ -155,7 +162,9 @@ class Study:
             zone_nodes=zone_nodes,
             straight_km=straight_km,
             trips=np.asarray(trips, dtype=np.float64),
-            network=network_from_snapshot(network_doc),
+            network=network_from_snapshot(
+                network_doc, peak_time_factor=param(config, "car_peak_time_factor")
+            ),
             candidate_xy=candidate_xy,
             s_xy=s_xy,
             s_lines=tuple(s_lines),
@@ -164,27 +173,27 @@ class Study:
         )
 
 
-def _running_order(
+Graph = tuple[dict[tuple[int, int], float], dict[int, list[int]]]
+Service = tuple[list[int], tuple[float, ...]]
+
+
+def _line_graph(
     ref: str,
     station_ids: list[int],
     xy_by_id: Mapping[int, tuple[float, float]],
     edges: list[dict[str, Any]],
-) -> tuple[list[int], tuple[float, ...]]:
-    """Station ids in running order, and track metres between neighbours, from the edge list.
+    crs: str,
+) -> Graph:
+    """Track metres per station pair, and neighbours, by index into station_ids.
 
-    rail.json lists the stations of a line in an order that is not the running order. The
-    edges form the running order: each edge joins the stations nearest to its two path ends.
+    Each edge joins the stations nearest to its two path ends.
     """
     n = len(station_ids)
-    if n < 2:
-        raise ValueError(f"{ref}: a line needs at least two stations")
-    if len(edges) != n - 1:
-        raise ValueError(f"{ref}: expected {n - 1} edges for {n} stations, got {len(edges)}")
     xy = np.asarray([xy_by_id[sid] for sid in station_ids], dtype=np.float64)
     track: dict[tuple[int, int], float] = {}
     adjacent: dict[int, list[int]] = {i: [] for i in range(n)}
     for edge in edges:
-        path = metres([(float(p[0]), float(p[1])) for p in edge["path"]])
+        path = metres([(float(p[0]), float(p[1])) for p in edge["path"]], crs)
         ends: list[int] = []
         for point in (path[0], path[-1]):
             dist = np.hypot(xy[:, 0] - point[0], xy[:, 1] - point[1])
@@ -201,6 +210,31 @@ def _running_order(
         track[key] = float(edge["track_m"])
         adjacent[a].append(b)
         adjacent[b].append(a)
+    return track, adjacent
+
+
+def _tracks(track: Mapping[tuple[int, int], float], order: Sequence[int]) -> tuple[float, ...]:
+    return tuple(track[(min(a, b), max(a, b))] for a, b in zip(order, order[1:], strict=False))
+
+
+def _running_order(
+    ref: str,
+    station_ids: list[int],
+    xy_by_id: Mapping[int, tuple[float, float]],
+    edges: list[dict[str, Any]],
+    crs: str = DEFAULT_CRS,
+) -> tuple[list[int], tuple[float, ...]]:
+    """Station ids in running order, and track metres between neighbours, from the edge list.
+
+    rail.json lists the stations of a line in an order that is not the running order. The
+    edges form the running order: each edge joins the stations nearest to its two path ends.
+    """
+    n = len(station_ids)
+    if n < 2:
+        raise ValueError(f"{ref}: a line needs at least two stations")
+    if len(edges) != n - 1:
+        raise ValueError(f"{ref}: expected {n - 1} edges for {n} stations, got {len(edges)}")
+    track, adjacent = _line_graph(ref, station_ids, xy_by_id, edges, crs)
     ends_of_line = [i for i in range(n) if len(adjacent[i]) == 1]
     if len(ends_of_line) != 2:
         raise ValueError(f"{ref}: edges do not form a single chain")
@@ -214,8 +248,118 @@ def _running_order(
         order.append(nxt[0])
     if len(order) != n:
         raise ValueError(f"{ref}: edges do not reach every station")
-    tracks = tuple(track[(min(a, b), max(a, b))] for a, b in zip(order, order[1:], strict=False))
-    return [station_ids[i] for i in order], tracks
+    return [station_ids[i] for i in order], _tracks(track, order)
+
+
+def _components(n: int, adjacent: Mapping[int, list[int]]) -> list[list[int]]:
+    seen: set[int] = set()
+    parts: list[list[int]] = []
+    for start in range(n):
+        if start in seen:
+            continue
+        seen.add(start)
+        part, stack = [], [start]
+        while stack:
+            u = stack.pop()
+            part.append(u)
+            for v in adjacent[u]:
+                if v not in seen:
+                    seen.add(v)
+                    stack.append(v)
+        parts.append(sorted(part))
+    return parts
+
+
+def _euler_trail(part: Sequence[int], adjacent: Mapping[int, list[int]]) -> list[int]:
+    """A trail over every edge of the part once (Hierholzer), from the lowest odd station."""
+    odd = [u for u in part if len(adjacent[u]) % 2 == 1]
+    left = {u: sorted(adjacent[u]) for u in part}
+    stack, trail = [odd[0] if odd else part[0]], []
+    while stack:
+        u = stack[-1]
+        if left[u]:
+            v = left[u].pop(0)
+            left[v].remove(u)
+            stack.append(v)
+        else:
+            trail.append(stack.pop())
+    return trail[::-1]
+
+
+def _tree_path(
+    track: Mapping[tuple[int, int], float], adjacent: Mapping[int, list[int]], a: int
+) -> dict[int, tuple[float, list[int]]]:
+    """Track metres and station path from `a` to every station of its tree."""
+    out: dict[int, tuple[float, list[int]]] = {a: (0.0, [a])}
+    stack = [a]
+    while stack:
+        u = stack.pop()
+        dist, path = out[u]
+        for v in sorted(adjacent[u]):
+            if v not in out:
+                out[v] = (dist + track[(min(u, v), max(u, v))], [*path, v])
+                stack.append(v)
+    return out
+
+
+def _running_orders(
+    ref: str,
+    station_ids: list[int],
+    xy_by_id: Mapping[int, tuple[float, float]],
+    edges: list[dict[str, Any]],
+    crs: str = DEFAULT_CRS,
+) -> list[Service]:
+    """The services of a line: station ids in running order and track metres, per service.
+
+    A chain is one service, as `_running_order` gives it. Otherwise each connected part of the
+    edges gives its own services (a line cut twice by the study box has two parts):
+
+    - a chain: one service;
+    - a ring, or a ring with one tail (no or two stations with an odd number of edges): one
+      service over every edge once; the station where it closes appears twice;
+    - a tree with branches: the longest leaf-to-leaf path by track, then for every other
+      leaf the path to the leaf farthest from it. Branches share the trunk as separate
+      services, each with the line's headway.
+
+    A station without an edge, or any other shape, raises ValueError.
+    """
+    n = len(station_ids)
+    if n < 2:
+        raise ValueError(f"{ref}: a line needs at least two stations")
+    if len(edges) == n - 1:
+        try:
+            return [_running_order(ref, station_ids, xy_by_id, edges, crs)]
+        except ValueError:
+            pass  # a tree with branches, or a chain plus a ring: handled below
+    track, adjacent = _line_graph(ref, station_ids, xy_by_id, edges, crs)
+    services: list[Service] = []
+    for part in _components(n, adjacent):
+        if len(part) == 1:
+            raise ValueError(f"{ref}: station {station_ids[part[0]]} has no edge on the line")
+        n_edges = sum(len(adjacent[u]) for u in part) // 2
+        odd = [u for u in part if len(adjacent[u]) % 2 == 1]
+        if n_edges == len(part) - 1:
+            leaves = [u for u in part if len(adjacent[u]) == 1]
+            paths = {u: _tree_path(track, adjacent, u) for u in leaves}
+            first = max(
+                ((a, b) for a in leaves for b in leaves if a < b),
+                key=lambda ab: (paths[ab[0]][ab[1]][0], -ab[0], -ab[1]),
+            )
+            orders = [paths[first[0]][first[1]][1]]
+            for leaf in leaves:
+                if leaf in first:
+                    continue
+                far = max((b for b in leaves if b != leaf), key=lambda b: (paths[leaf][b][0], -b))
+                orders.append(paths[leaf][far][1])
+        elif len(odd) in (0, 2):
+            orders = [_euler_trail(part, adjacent)]
+        else:
+            raise ValueError(
+                f"{ref}: a part with {len(part)} stations and {n_edges} edges is neither a "
+                "tree nor a single trail"
+            )
+        services += [([station_ids[i] for i in o], _tracks(track, o)) for o in orders]
+    return services
 
 
 @dataclass(frozen=True, eq=False)
@@ -550,14 +694,14 @@ def _median_ms(fn: Any, runs: int) -> float:
     return float(statistics.median(times))
 
 
-def build_report(root: Path) -> dict[str, Any]:
+def build_report(city: City) -> dict[str, Any]:
     """Full evaluation of the baseline and the real network, and timing of the fast path.
 
     The two full evaluations run in separate spawned processes with one BLAS thread each.
     """
-    config = load_config(snapshot.CONFIG_PATH)
-    snap_path = root / "data/munich/snapshot.json"
-    rail_path = root / "data/munich/rail.json"
+    config = load_config(city.config_path)
+    snap_path = city.snapshot_path
+    rail_path = city.rail_path
     study = Study.load(snap_path, rail_path, config)
     ev = Evaluator(study, config)
     real = [list(line) for line in study.real_u_lines]
@@ -610,11 +754,11 @@ def build_report(root: Path) -> dict[str, Any]:
     }
 
 
-def run_default() -> int:
-    """`metro evaluate`: write runs/evaluation.json. Returns an exit code."""
-    root = snapshot.CONFIG_PATH.parent.parent
-    report = build_report(root)
-    out = root / "runs" / "evaluation.json"
+def run_default(city: City) -> int:
+    """`metro evaluate`: write the city's evaluation report. Returns an exit code."""
+    report = build_report(city)
+    out = city.evaluation_report
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote {out}")
     return 0

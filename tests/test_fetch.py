@@ -17,10 +17,21 @@ from typing import IO, Any
 import pytest
 
 from metro import fetch
-from metro.fetch import Bbox, FetchError, FileRecord, Source
+from metro.fetch import Bbox, FetchError, FileRecord, OsmFilters, Source
 
 FIXED_NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 STUDY = Bbox(south=48.06, west=11.36, north=48.25, east=11.73)
+FILTERS = OsmFilters(
+    subway_relations='relation["route"="subway"]',
+    sbahn_relations='relation["route"~"^(train|light_rail)$"]["ref"~"^S[0-9]+$"]',
+    stop_networks="MVV|S-Bahn|U-Bahn",
+)
+HDX_PACKAGE_URL = "https://example.test/api/package_show?id=kontur-population-test"
+CITY_ARGS: dict[str, Any] = {
+    "city": "testcity",
+    "filters": FILTERS,
+    "kontur_package_url": HDX_PACKAGE_URL,
+}
 OVERPASS_OK = (
     b'{"elements":[{"type":"node","id":1,"lat":48.13,"lon":11.50,"tags":{"station":"subway"}}]}'
 )
@@ -73,7 +84,7 @@ class RoutingOpener:
     def __call__(self, request: urllib.request.Request, timeout: float) -> IO[bytes]:
         url = request.full_url
         self.urls.append(url)
-        if url == fetch.HDX_PACKAGE_URL:
+        if url == HDX_PACKAGE_URL:
             return io.BytesIO(HDX_JSON)
         if url == KONTUR_URL:
             return io.BytesIO(KONTUR_GZ)
@@ -218,7 +229,7 @@ def test_manifest_entry_has_required_fields(tmp_path: Path) -> None:
     record, _ = obtain(overpass_source(), tmp_path, FakeOpener([OVERPASS_OK]), [])
     manifest = tmp_path / "manifest.json"
 
-    fetch.write_manifest(manifest, [record])
+    fetch.write_manifest(manifest, [record], "testcity")
     entry = json.loads(manifest.read_text(encoding="utf-8"))["files"][0]
 
     assert set(entry) == {
@@ -255,7 +266,7 @@ def test_empty_kontur_file_is_rejected(tmp_path: Path) -> None:
 
 
 def test_resolve_kontur_picks_newest_gpkg_gz(tmp_path: Path) -> None:
-    source = fetch.resolve_kontur(FakeOpener([HDX_JSON]), sleep=lambda _: None)
+    source = fetch.resolve_kontur(FakeOpener([HDX_JSON]), lambda _: None, HDX_PACKAGE_URL)
 
     assert source.url == KONTUR_URL
     assert source.filename == "kontur_population_DE_20261201.gpkg.gz"
@@ -265,7 +276,7 @@ def test_resolve_kontur_fails_without_a_gpkg_resource() -> None:
     package = json.dumps({"success": True, "result": {"resources": []}}).encode()
 
     with pytest.raises(FetchError, match="no .gpkg.gz"):
-        fetch.resolve_kontur(FakeOpener([package]), sleep=lambda _: None)
+        fetch.resolve_kontur(FakeOpener([package]), lambda _: None, HDX_PACKAGE_URL)
 
 
 def test_check_study_area_accepts_stations_inside_margin() -> None:
@@ -302,6 +313,7 @@ def test_fetch_city_writes_manifest_and_skips_cached_files_next_time(tmp_path: P
         STUDY,
         raw,
         manifest,
+        **CITY_ARGS,
         opener=first,
         sleep=lambda _: None,
         now=lambda: FIXED_NOW,
@@ -325,13 +337,14 @@ def test_fetch_city_writes_manifest_and_skips_cached_files_next_time(tmp_path: P
         STUDY,
         raw,
         manifest,
+        **CITY_ARGS,
         opener=second,
         sleep=lambda _: None,
         now=lambda: datetime(2030, 1, 1, tzinfo=UTC),
     )
 
     assert all(cached for _, cached in results_again)
-    assert second.urls == [fetch.HDX_PACKAGE_URL]
+    assert second.urls == [HDX_PACKAGE_URL]
 
 
 def test_fetch_city_stops_when_study_area_misses_a_station(tmp_path: Path) -> None:
@@ -349,6 +362,7 @@ def test_fetch_city_stops_when_study_area_misses_a_station(tmp_path: Path) -> No
             STUDY,
             tmp_path / "raw",
             tmp_path / "manifest.json",
+            **CITY_ARGS,
             opener=opener,
             sleep=lambda _: None,
         )
@@ -357,7 +371,7 @@ def test_fetch_city_stops_when_study_area_misses_a_station(tmp_path: Path) -> No
 
 def test_overpass_queries_use_study_box_and_wider_station_box() -> None:
     search = STUDY.expanded(fetch.STATION_SEARCH_MARGIN_DEG)
-    sources = {s.filename: s for s in fetch.overpass_sources(STUDY, search)}
+    sources = {s.filename: s for s in fetch.overpass_sources(STUDY, search, FILTERS)}
 
     assert set(sources) == {
         "osm_stops.json",

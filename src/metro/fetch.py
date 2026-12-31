@@ -14,6 +14,7 @@ import http.client
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -25,16 +26,17 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 
 import yaml
 
+if TYPE_CHECKING:
+    from metro.city import City
+
 USER_AGENT = "MetroEvolver/0.1 (research prototype; open transit data, OSM and Kontur)"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-HDX_PACKAGE_URL = "https://data.humdata.org/api/3/action/package_show?id=kontur-population-germany"
 OSM_LICENCE = "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)"
 KONTUR_LICENCE = "CC BY 4.0 (Kontur Population, via HDX)"
-CITY = "munich"
 
 ATTEMPTS = 4
 BACKOFF_BASE_S = 10.0
@@ -108,6 +110,19 @@ class FileRecord:
     size_bytes: int
 
 
+@dataclass(frozen=True)
+class OsmFilters:
+    """City-specific parts of the Overpass queries (config/cities/<city>.yaml, key `osm`)."""
+
+    subway_relations: str  # selector for U-Bahn route relations, without the box
+    sbahn_relations: str  # selector for S-Bahn route relations, without the box
+    stop_networks: str  # regex on the `network` tag of station nodes
+    # Regex on the `network` tag of the station=subway nodes that the study-area check needs;
+    # None checks every station=subway node. Set where other systems tagged station=subway
+    # (fixed rail, other cities' metros) lie in the wider station box.
+    subway_station_networks: str | None = None
+
+
 def load_study_area(config_path: Path) -> Bbox:
     """Read the study area box from the `study_area` key of the city config."""
     config: Any = yaml.safe_load(config_path.read_text(encoding="utf-8"))
@@ -120,7 +135,7 @@ def load_study_area(config_path: Path) -> Bbox:
     )
 
 
-def overpass_sources(study: Bbox, search: Bbox) -> list[Source]:
+def overpass_sources(study: Bbox, search: Bbox, filters: OsmFilters) -> list[Source]:
     """Return the Overpass queries. Stations use the wider search box."""
     b = study.as_overpass()
     s = search.as_overpass()
@@ -129,15 +144,15 @@ def overpass_sources(study: Bbox, search: Bbox) -> list[Source]:
 );
 (._;>;);
 out body;"""
-    subway = f"""relation["route"="subway"]({b});
+    subway = f"""{filters.subway_relations}({b});
 (._;>;);
 out body;"""
-    sbahn = f"""relation["route"~"^(train|light_rail)$"]["ref"~"^S[0-9]+$"]({b});
+    sbahn = f"""{filters.sbahn_relations}({b});
 (._;>;);
 out body;"""
     stops = f"""(
   node["railway"~"^(station|halt|stop)$"]["station"~"^(subway|light_rail)$"]({s});
-  node["railway"~"^(station|halt|stop)$"]["network"~"MVV|S-Bahn|U-Bahn"]({s});
+  node["railway"~"^(station|halt|stop)$"]["network"~"{filters.stop_networks}"]({s});
 );
 out body;"""
     landuse = f"""(
@@ -198,18 +213,27 @@ def check_study_area(study: Bbox, points: Sequence[tuple[float, float]]) -> None
             source,
             f"study area does not hold every U-Bahn station with a {STATION_MARGIN_KM:g} km "
             f"margin. Needed south={south:.4f} west={west:.4f} north={north:.4f} "
-            f"east={east:.4f}; enlarge study_area in config/munich.yaml and record it in "
-            "DECISIONS.md",
+            f"east={east:.4f}; enlarge study_area in config/cities/<city>.yaml and record it "
+            "in DECISIONS.md",
         )
 
 
-def subway_station_points(data: dict[str, Any]) -> list[tuple[float, float]]:
-    """Return (lat, lon) of every node tagged station=subway."""
+def subway_station_points(
+    data: dict[str, Any], networks: str | None = None
+) -> list[tuple[float, float]]:
+    """Return (lat, lon) of every node tagged station=subway.
+
+    With `networks`, only nodes whose `network` tag fully matches that regex are returned.
+    """
+    pattern = None if networks is None else re.compile(networks)
     points: list[tuple[float, float]] = []
     for element in data.get("elements", []):
         tags = element.get("tags", {})
-        if element.get("type") == "node" and tags.get("station") == "subway":
-            points.append((float(element["lat"]), float(element["lon"])))
+        if element.get("type") != "node" or tags.get("station") != "subway":
+            continue
+        if pattern is not None and not pattern.fullmatch(str(tags.get("network", ""))):
+            continue
+        points.append((float(element["lat"]), float(element["lon"])))
     return points
 
 
@@ -283,10 +307,10 @@ def _validate(source: Source, path: Path) -> None:
         _check_overpass(source.key, path)
 
 
-def resolve_kontur(opener: Opener, sleep: Sleeper) -> Source:
-    """Ask the HDX API for the newest Kontur Germany .gpkg.gz download URL."""
+def resolve_kontur(opener: Opener, sleep: Sleeper, package_url: str) -> Source:
+    """Ask the HDX API for the newest .gpkg.gz download URL of a Kontur package."""
     source = "Kontur population (HDX)"
-    request = urllib.request.Request(HDX_PACKAGE_URL, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(package_url, headers={"User-Agent": USER_AGENT})
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "package.json"
         _download(opener, request, path, source, sleep)
@@ -323,11 +347,11 @@ def load_manifest(path: Path) -> dict[str, FileRecord]:
     return {entry["name"]: FileRecord(**entry) for entry in data["files"]}
 
 
-def write_manifest(path: Path, records: Sequence[FileRecord]) -> None:
+def write_manifest(path: Path, records: Sequence[FileRecord], city: str) -> None:
     """Write the manifest through a temporary file so a crash never leaves it half written."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {
-        "city": CITY,
+        "city": city,
         "files": [asdict(r) for r in sorted(records, key=lambda r: r.name)],
     }
     tmp = path.with_name(path.name + ".part")
@@ -382,44 +406,74 @@ def fetch_city(
     raw_dir: Path,
     manifest_path: Path,
     *,
+    city: str,
+    filters: OsmFilters,
+    kontur_package_url: str,
+    population_dir: Path | None = None,
+    shared_manifests: Sequence[Path] = (),
     opener: Opener = _urlopen,
     sleep: Sleeper = time.sleep,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> list[tuple[FileRecord, bool]]:
-    """Download every raw file. Stations come first so the study box is checked early."""
+    """Download every raw file. Stations come first so the study box is checked early.
+
+    The Kontur file goes to `population_dir` (default `raw_dir`). It is a cache hit also when
+    one of `shared_manifests` (other cities sharing that folder) lists it with a matching
+    SHA-256, URL and query; its record is then copied with the original download date.
+    """
     raw_dir.mkdir(parents=True, exist_ok=True)
+    pop_dir = population_dir or raw_dir
+    pop_dir.mkdir(parents=True, exist_ok=True)
     previous = load_manifest(manifest_path)
     search = study.expanded(STATION_SEARCH_MARGIN_DEG)
-    overpass = overpass_sources(study, search)
+    overpass = overpass_sources(study, search, filters)
     results: dict[str, tuple[FileRecord, bool]] = {}
 
-    def run(source: Source) -> FileRecord:
-        record, cached = obtain(source, raw_dir, previous, opener=opener, sleep=sleep, now=now)
+    def run(source: Source, folder: Path, known: dict[str, FileRecord]) -> FileRecord:
+        record, cached = obtain(source, folder, known, opener=opener, sleep=sleep, now=now)
         results[source.filename] = (record, cached)
-        write_manifest(manifest_path, [r for r, _ in results.values()])
+        write_manifest(manifest_path, [r for r, _ in results.values()], city)
         print(f"{'cached    ' if cached else 'downloaded'} {record.name} {record.size_bytes} B")
         return record
 
-    stops = run(overpass[0])
+    stops = run(overpass[0], raw_dir, previous)
     stops_path = raw_dir / stops.name
     stops_data: Any = json.loads(stops_path.read_text(encoding="utf-8"))
-    check_study_area(study, subway_station_points(stops_data))
+    check_study_area(study, subway_station_points(stops_data, filters.subway_station_networks))
 
     for source in overpass[1:]:
-        run(source)
-    run(resolve_kontur(opener, sleep))
+        run(source, raw_dir, previous)
+    kontur = resolve_kontur(opener, sleep, kontur_package_url)
+    known = dict(previous)
+    if kontur.filename not in known:
+        for other in shared_manifests:
+            record = load_manifest(other).get(kontur.filename)
+            if record is not None and record.source_url == kontur.url:
+                known[kontur.filename] = record
+                break
+    run(kontur, pop_dir, known)
     return [results[name] for name in sorted(results)]
 
 
-def run_default() -> int:
-    """Fetch Munich into data/raw/munich with the manifest in data/munich. Returns exit code."""
-    root = Path(__file__).resolve().parents[2]
+def run_default(city: City) -> int:
+    """`metro fetch`: download into data/raw/<city>, manifest in data/<city>. Returns exit code."""
+    from metro.city import available_cities
+
+    others = [
+        city.root / "data" / name / "manifest.json"
+        for name in available_cities(city.root)
+        if name != city.name
+    ]
     try:
-        study = load_study_area(root / "config" / "munich.yaml")
         fetch_city(
-            study,
-            root / "data" / "raw" / CITY,
-            root / "data" / CITY / "manifest.json",
+            city.study_area,
+            city.raw_dir,
+            city.manifest_path,
+            city=city.name,
+            filters=city.osm_filters,
+            kontur_package_url=city.hdx_package_url,
+            population_dir=city.population_dir,
+            shared_manifests=others,
         )
     except FetchError as err:
         print(f"metro fetch failed: {err}", file=sys.stderr)

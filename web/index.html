@@ -2,11 +2,132 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Metro Evolver</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05070f" />
+    <title>Metro Evolver: an evolved metro for Munich</title>
+    <meta name="description" content="An experiment: evolve a metro network for Munich in a simple travel model and compare it with the real U-Bahn. Not planning advice." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Metro Evolver" />
+    <meta property="og:description" content="An evolved metro for Munich compared with the real U-Bahn, in a simple travel model. An experiment, not planning advice." />
+    <meta property="og:image" content="%BASE_URL%share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Map of Munich at night with the evolved metro lines in colour and the real U-Bahn in warm white" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="%BASE_URL%share.png" />
   </head>
-  <body>
-    <div id="app"></div>
+  <body class="main-page">
+    <a class="skip" href="#sheet">Skip to figures</a>
+    <header class="top">
+      <div class="brand-row">
+        <span class="brand">Metro Evolver</span>
+        <nav aria-label="Site">
+          <a href="./method.html" class="method-link">Method</a>
+          <a href="https://github.com/Switchharsh/cityplanner">Source code</a>
+        </nav>
+      </div>
+      <div class="city-row">
+        <label for="city">City</label>
+        <select id="city" disabled>
+          <option value="">Loading…</option>
+        </select>
+        <span id="city-status" class="sr-only" role="status" aria-live="polite"></span>
+      </div>
+      <h1 id="headline">Loading results…</h1>
+      <p class="note"><strong>An experiment, not planning advice.</strong> <span id="run-status"></span></p>
+      <p id="sample-banner" class="banner" role="status" hidden>
+        Sample data: these files are hand-made for testing. The figures are not results.
+      </p>
+    </header>
+
+    <main class="stage">
+      <div id="map" class="map" role="region" aria-label="Map of the city with the metro networks. Stations are also listed in the figures panel."></div>
+      <div id="error" class="error" role="alert" hidden></div>
+
+      <div class="controls">
+        <div class="view-toggle" role="group" aria-label="Network shown on the map">
+          <button type="button" data-view="real" aria-pressed="false">Real</button>
+          <button type="button" data-view="evolved" aria-pressed="true">Evolved</button>
+          <button type="button" data-view="both" aria-pressed="false">Both</button>
+        </div>
+        <p id="legend" class="legend" aria-live="polite"></p>
+      </div>
+
+      <section id="station" class="station-panel" aria-labelledby="station-title" hidden>
+        <div class="station-head">
+          <h2 id="station-title" tabindex="-1"></h2>
+          <button type="button" id="station-close" class="icon-btn" aria-label="Close station details">×</button>
+        </div>
+        <p id="station-kind" class="muted"></p>
+        <ul id="station-lines" class="station-lines"></ul>
+        <p id="station-pop"></p>
+      </section>
+
+      <section id="sheet" class="sheet" aria-label="Timeline and figures" tabindex="-1">
+        <div class="timeline">
+          <button type="button" id="play" class="play" aria-label="Play timeline">Play</button>
+          <label class="sr-only" for="gen">Generation</label>
+          <input id="gen" type="range" min="0" max="0" step="1" value="0" />
+          <output id="gen-label" for="gen" aria-live="polite"></output>
+        </div>
+        <p id="frame-info" class="muted frame-info"></p>
+        <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="false" aria-controls="sheet-body">
+          Show figures
+        </button>
+        <div id="sheet-body" class="sheet-body">
+          <h2>Comparison</h2>
+          <p class="muted">Full evaluation of each network. The S-Bahn runs in all three.</p>
+          <div class="table-wrap">
+            <table id="figures" class="figures">
+              <thead>
+                <tr>
+                  <th scope="col">Figure</th>
+                  <th scope="col">S-Bahn only</th>
+                  <th scope="col">Real U-Bahn</th>
+                  <th scope="col" id="evolved-col">Evolved</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="traffic">
+            <label class="switch">
+              <input type="checkbox" id="traffic" role="switch" />
+              <span>Road traffic</span>
+            </label>
+            <p id="traffic-status" class="muted" aria-live="polite"></p>
+          </div>
+
+          <h2>Match with the real U-Bahn</h2>
+          <ul id="overlap" class="overlap"></ul>
+          <p id="sensitivity"></p>
+
+          <div id="seeds-wrap" hidden>
+            <h2>Spread over seeds</h2>
+            <p id="seeds-text"></p>
+            <ul id="seeds-list" class="overlap"></ul>
+          </div>
+
+          <div id="notes-wrap" hidden>
+            <h2>Notes on the data</h2>
+            <ul id="notes"></ul>
+          </div>
+
+          <details id="station-list" class="station-list">
+            <summary>Station list</summary>
+            <div id="station-groups"></div>
+          </details>
+
+          <p class="muted small">
+            <a href="./method.html" class="method-link">How this works, limits and data credits</a> ·
+            <a href="https://github.com/Switchharsh/cityplanner">Source code</a> ·
+            Map data © OpenStreetMap contributors
+          </p>
+        </div>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

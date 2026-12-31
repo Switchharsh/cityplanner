@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "city.schema.json",
+  "title": "Metro Evolver city base map",
+  "description": "GeoJSON FeatureCollection (RFC 7946, lon/lat, 5 decimals) of simplified water, parks and main roads, one feature per layer and road class. First-view file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "schema_version", "sample", "bbox", "missing_layers", "features"],
+  "properties": {
+    "type": {"const": "FeatureCollection"},
+    "schema_version": {"const": 1},
+    "sample": {"type": "boolean"},
+    "bbox": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "[west, south, east, north]"},
+    "missing_layers": {"type": "array", "items": {"enum": ["water", "park", "road"]}, "uniqueItems": true, "description": "layers with no source data in this snapshot"},
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "properties", "geometry"],
+        "properties": {
+          "type": {"const": "Feature"},
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["layer"],
+            "properties": {
+              "layer": {"enum": ["water", "park", "road"]},
+              "class": {"enum": ["motorway", "trunk", "primary"], "description": "roads only"}
+            }
+          },
+          "geometry": {
+            "oneOf": [
+              {"$ref": "#/$defs/polygon"},
+              {"$ref": "#/$defs/multipolygon"},
+              {"$ref": "#/$defs/linestring"},
+              {"$ref": "#/$defs/multilinestring"}
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {"type": "number", "minimum": -180, "maximum": 180},
+        {"type": "number", "minimum": -90, "maximum": 90}
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "line": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 2},
+    "ring": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 4},
+    "rings": {"type": "array", "items": {"$ref": "#/$defs/ring"}, "minItems": 1},
+    "polygon": {
+      "type": "object", "additionalProperties": false, "required": ["type", "coordinates"],
+      "properties": {"type": {"const": "Polygon"}, "coordinates": {"$ref": "#/$defs/rings"}}
+    },
+    "multipolygon": {
+      "type": "object", "additionalProperties": false, "required": ["type", "coordinates"],
+      "properties": {"type": {"const": "MultiPolygon"}, "coordinates": {"type": "array", "items": {"$ref": "#/$defs/rings"}}}
+    },
+    "linestring": {
+      "type": "object", "additionalProperties": false, "required": ["type", "coordinates"],
+      "properties": {"type": {"const": "LineString"}, "coordinates": {"$ref": "#/$defs/line"}}
+    },
+    "multilinestring": {
+      "type": "object", "additionalProperties": false, "required": ["type", "coordinates"],
+      "properties": {"type": {"const": "MultiLineString"}, "coordinates": {"type": "array", "items": {"$ref": "#/$defs/line"}}}
+    }
+  }
+}

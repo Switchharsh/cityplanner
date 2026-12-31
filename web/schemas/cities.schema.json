@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cities.schema.json",
+  "title": "Metro Evolver city index",
+  "description": "The cities with exported data, in web/public/data/cities.json. Written by `metro export` when it writes web/public/data/<city>/. The site reads it first and then only the chosen city's files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "default", "cities"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "default": {"$ref": "#/$defs/id", "description": "city shown when the address names none"},
+    "cities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "path"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id", "description": "file name in config/cities/, used in ?city="},
+          "name": {"type": "string", "minLength": 1, "description": "display name"},
+          "path": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$", "description": "folder of the city's files, relative to cities.json"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"}
+  }
+}

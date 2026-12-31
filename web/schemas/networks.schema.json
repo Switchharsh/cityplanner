@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "networks.schema.json",
+  "title": "Metro Evolver networks",
+  "description": "Baseline (S-Bahn only), real U-Bahn and champion, with full-evaluation metrics. The S-Bahn is present in every network and given once. First-view file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "sample", "station_radius_m", "budget", "sbahn", "networks"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "sample": {"type": "boolean"},
+    "station_radius_m": {"const": 750, "description": "radius of population_750m"},
+    "budget": {"type": "number", "minimum": 0, "description": "cost of the real U-Bahn, cost units"},
+    "sbahn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines", "stations"],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "paths"],
+            "properties": {"name": {"type": "string"}, "paths": {"$ref": "#/$defs/paths"}}
+          }
+        },
+        "stations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "lon", "lat", "lines", "population_750m"],
+            "properties": {
+              "name": {"type": "string"},
+              "lon": {"$ref": "#/$defs/lon"},
+              "lat": {"$ref": "#/$defs/lat"},
+              "lines": {"type": "array", "items": {"type": "string"}, "description": "S-Bahn line names"},
+              "population_750m": {"$ref": "#/$defs/population"}
+            }
+          }
+        }
+      }
+    },
+    "networks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline", "real", "champion"],
+      "properties": {
+        "baseline": {"$ref": "#/$defs/network"},
+        "real": {"$ref": "#/$defs/network"},
+        "champion": {"$ref": "#/$defs/network"}
+      }
+    }
+  },
+  "$defs": {
+    "lon": {"type": "number", "minimum": -180, "maximum": 180, "description": "degrees, 5 decimals"},
+    "lat": {"type": "number", "minimum": -90, "maximum": 90, "description": "degrees, 5 decimals"},
+    "point": {"type": "array", "prefixItems": [{"$ref": "#/$defs/lon"}, {"$ref": "#/$defs/lat"}], "minItems": 2, "maxItems": 2},
+    "paths": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 2}},
+    "population": {"type": "integer", "minimum": 0, "description": "residents of zones whose centroid is within 750 m"},
+    "share": {"type": "number", "minimum": 0, "maximum": 1},
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Full evaluation (mode choice with road assignment) of this network",
+      "required": ["perceived_time_min", "mean_trip_time_min", "rail_share", "mode_shares", "congested_road_km", "cost", "lines", "stations"],
+      "properties": {
+        "perceived_time_min": {"type": "number", "description": "trip-weighted mean perceived time W; the fitness, lower is better"},
+        "mean_trip_time_min": {"type": "number", "minimum": 0, "description": "trip-weighted mean time of the chosen mode"},
+        "rail_share": {"$ref": "#/$defs/share"},
+        "mode_shares": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["walk", "cycle", "car", "rail"],
+          "properties": {
+            "walk": {"$ref": "#/$defs/share"},
+            "cycle": {"$ref": "#/$defs/share"},
+            "car": {"$ref": "#/$defs/share"},
+            "rail": {"$ref": "#/$defs/share"}
+          }
+        },
+        "congested_road_km": {"type": ["number", "null"], "minimum": 0, "description": "length of directed road links (no zone connectors) with volume/capacity above 1; null without link flows"},
+        "cost": {"type": "number", "minimum": 0, "description": "U-Bahn build cost, cost units; 0 for the baseline"},
+        "lines": {"type": "integer", "minimum": 0, "maximum": 8},
+        "stations": {"type": "integer", "minimum": 0}
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "metrics", "lines", "stations"],
+      "properties": {
+        "generation": {"type": ["integer", "null"], "minimum": 0, "description": "champion generation; null for baseline and real"},
+        "metrics": {"$ref": "#/$defs/metrics"},
+        "lines": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "name", "stations", "paths"],
+            "properties": {
+              "index": {"type": "integer", "minimum": 0, "maximum": 7, "description": "colour index"},
+              "name": {"type": "string", "minLength": 1},
+              "stations": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "positions in this network's stations array, in running order"},
+              "paths": {"$ref": "#/$defs/paths"}
+            }
+          }
+        },
+        "stations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "lon", "lat", "lines", "population_750m"],
+            "properties": {
+              "id": {"type": "integer", "description": "candidate id (evolved) or OSM node id (real)"},
+              "name": {"type": ["string", "null"], "description": "null for evolved stations"},
+              "lon": {"$ref": "#/$defs/lon"},
+              "lat": {"$ref": "#/$defs/lat"},
+              "lines": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 7}, "minItems": 1, "description": "indices of the lines serving the station"},
+              "population_750m": {"$ref": "#/$defs/population"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

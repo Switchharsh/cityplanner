@@ -1,0 +1,65 @@
+# City settings for New York (requirement 11). Model parameters are in config/newyork.yaml.
+display_name: New York
+
+# Study area: a lat/lon box around the five boroughs of New York City and the Hudson County
+# and Newark side of New Jersey. It holds every NYC Subway station (Far Rockaway 73.755 W,
+# Wakefield-241 St 40.903 N, Coney Island 40.577 N) with the 2 km margin, and also every
+# station tagged station=subway of PATH and the Staten Island Railway (Tottenville 40.512 N
+# 74.252 W, Newark Penn 74.164 W), which the study-area check counts. LIRR, Metro-North and
+# NJ Transit lines are cut at the box edge.
+study_area:
+  south: 40.49
+  west: -74.28
+  north: 40.93
+  east: -73.72
+
+# Metric projection for all geometry: WGS 84 / UTM zone 18N (New York lies at 74.0 W).
+# EPSG:2263 (NY State Plane, US feet) is not used: the model works in metres.
+projection: EPSG:32618
+
+# Residents in the study area accepted by `metro validate`. New York City had 8,804,190
+# residents in the 2020 census and an estimated 8.26 M in 2023 (US Census Bureau, QuickFacts
+# and Vintage 2023 estimates, https://www.census.gov/quickfacts/newyorkcitynewyork). The box
+# adds Hudson County NJ (724,854 in 2020), Newark (311,549), parts of Bergen, Essex and Union
+# counties, southern Westchester and western Nassau.
+population:
+  min: 8000000
+  max: 14000000
+
+kontur:
+  hdx_package: kontur-population-united-states-of-america
+  file_prefix: kontur_population_US_
+
+# OSM rail. U (evolved): NYC Subway services (route=subway, network "NYC Subway"): 22 lettered
+# and numbered services and ref S, which covers the three shuttles (42 St, Franklin Av,
+# Rockaway Park) and becomes one service per disconnected part. Late-night, evening and weekend
+# variants are left out by name (the model is the weekday peak); weekday and rush-hour variants
+# stay. The rush-hour express variants <6>, <7> and <F> run on the 6, 7 and F tracks and are
+# left out.
+# S (fixed): the commuter rail and other rapid transit whose OSM relations give a usable line
+# inside the box: LIRR (Far Rockaway, Hempstead, Long Beach, Port Washington), Metro-North New
+# Haven, NJ Transit (Bergen County, Main, Meadowlands, Montclair-Boonton, NEC, Pascack Valley,
+# Raritan Valley), PATH and the Staten Island Railway. Left out, as the OSM data stands at
+# fetch time: LIRR Babylon, Port Jefferson, Ronkonkoma and West Hempstead (their relations
+# list no stop inside the box), Metro-North Harlem and Hudson (stop lists incomplete and out of
+# order) and NJ Transit Gladstone, Morristown and North Jersey Coast (a stop without a track
+# edge to its neighbours). Light rail (Hudson-Bergen, Newark), AirTrain and Amtrak are not used.
+osm:
+  stop_networks: "NYC Subway|PATH|Staten Island Railway|LIRR|Metro-North Railroad|NJ Transit"
+  subway:
+    relations: 'relation["route"="subway"]["network"="NYC Subway"]["name"!~"late night|evening|weekend"]'
+    refs: ["1", "2", "3", "4", "5", "6", "7", A, B, C, D, E, F, G, J, L, M, N, Q, R, S, W, Z]
+  sbahn:
+    relations: 'relation["route"~"^(train|subway)$"]["network"~"^(LIRR|Metro-North Railroad|NJ Transit|PATH|Staten Island Railway)$"]'
+    refs: [Far Rockaway, Hempstead, Long Beach, Port Washington, New Haven, Bergen County, Main,
+      Meadowlands, Montclair-Boonton, NEC, Pascack Valley, Raritan Valley, HOB–33, HOB–WTC,
+      JSQ–33, JSQ–33 via HOB, NWK–WTC, SIR]
+
+# Road link geometry is simplified with a 5 m tolerance (the water layer's tolerance) before it
+# is stored: the full geometry made the three files 27.4 MB, over the 20 MB limit. Display
+# only; link lengths, speeds and the network are unchanged.
+build:
+  road_simplify_m: 5
+  # NYC maps each direction's stop position at its end of a 180 m platform, often over the
+  # 200 m name-merge distance; without this a line has two parallel stations per stop.
+  line_station_merge_m: 400

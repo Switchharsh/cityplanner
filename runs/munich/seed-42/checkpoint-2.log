@@ -1,0 +1,55 @@
+pilot: 20 generations, 4 workers, runs/munich/seed-42
+{
+  "run_dir": "runs/munich/seed-42",
+  "generation": 20,
+  "finished": false,
+  "stopped_by_time": false,
+  "champion_fitness": 20.133612139704944,
+  "budget": 151.91087211015557,
+  "max_lines": 8,
+  "seconds": {
+    "load": 0.6,
+    "baseline": 385.8,
+    "evolve": 342.8
+  }
+}
+pilot: champion fitness 20.3364 at generation 1, 20.1336 at generation 20
+evolve: resume to 300 generations
+{
+  "run_dir": "runs/munich/seed-42",
+  "generation": 300,
+  "finished": false,
+  "stopped_by_time": false,
+  "champion_fitness": 19.967200022826557,
+  "budget": 151.91087211015557,
+  "max_lines": 8,
+  "seconds": {
+    "load": 0.6,
+    "baseline": 0.0,
+    "evolve": 5553.1
+  }
+}
+compare and draw the maps
+Downloading kiwisolver (1.4MiB)
+Downloading matplotlib (9.4MiB)
+Downloading pillow (6.8MiB)
+Downloading fonttools (6.4MiB)
+ Downloaded kiwisolver
+ Downloaded pillow
+ Downloaded fonttools
+ Downloaded matplotlib
+Installed 11 packages in 23ms
+wrote runs/munich/seed-42/comparison.json
+wrote runs/munich/seed-42/comparison.png
+{
+  "headline": {
+    "text": "Evolution rediscovered much of Munich's U-Bahn and beat it in this simulation",
+    "rediscovered": true,
+    "beat": true
+  },
+  "seconds": {
+    "chance": 9.2,
+    "full_evaluations": 1123.7,
+    "total": 1125.2
+  }
+}

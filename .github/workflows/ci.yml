@@ -37,3 +37,29 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  web-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Builds the site and serves it with vite preview (playwright.config.ts webServer);
+      # the tests serve web/tests/fixtures/data in place of web/public/data.
+      - run: npm run e2e
+      # The same suite with the GitHub Pages sub-path (BASE_PATH=/cityplanner/).
+      - run: npm run e2e:subpath
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7

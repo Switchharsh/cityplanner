@@ -59,8 +59,11 @@ parameters:
   sbahn_dwell_s:
     value: 40
     status: assumption
+  # Source: IG S-Bahn München, Takt10 (https://www.igsbahn-muenchen.de/takt10.shtml): 10-min
+  # peak service on several branches since 2004-05 (line names there may have changed). An
+  # upper bound applied to every line; real peak headways differ per line. Was 20.
   sbahn_headway_min:
-    value: 20
+    value: 10
     status: assumption
   boarding_penalty_min:
     value: 1
@@ -79,6 +82,14 @@ parameters:
     status: assumption
   bpr_power:
     value: 4
+    status: assumption
+  # Peak-hour factor on the free-flow time of every road link except zone connectors; BPR
+  # congestion applies on top. Source: TomTom Traffic Index, Munich, morning rush 20.4 km/h
+  # (2025, https://tomtom.com/traffic-index/city/munich) against about 30 km/h modelled free
+  # flow: 30 / 20.4 = 1.47. Doubt: unclear whether TomTom's figure is for the city or the
+  # metro area, and it covers GPS trips on all streets.
+  car_peak_time_factor:
+    value: 1.47
     status: assumption
 
 # Stop names that are one interchange but carry different names in OSM. Each group is

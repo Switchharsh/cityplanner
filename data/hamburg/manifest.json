@@ -1,0 +1,68 @@
+{
+  "city": "hamburg",
+  "files": [
+    {
+      "name": "kontur_population_DE_20261201.gpkg.gz",
+      "source_url": "https://geodata-eu-central-1-kontur-public.s3.amazonaws.com/kontur_datasets/kontur_population_DE_20261201.gpkg.gz",
+      "query": null,
+      "download_date": "2026-12-31T16:59:46+00:00",
+      "licence": "CC BY 4.0 (Kontur Population, via HDX)",
+      "sha256": "a2b31a0a5f808176958d73f79a9d7164188cc73d9aedaca386d0b15435502f08",
+      "size_bytes": 26683529
+    },
+    {
+      "name": "osm_landuse.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"landuse\"~\"^(commercial|retail|industrial)$\"](53.39,9.73,53.74,10.33);\n  relation[\"landuse\"~\"^(commercial|retail|industrial)$\"](53.39,9.73,53.74,10.33);\n  way[\"natural\"=\"water\"](53.39,9.73,53.74,10.33);\n  relation[\"natural\"=\"water\"](53.39,9.73,53.74,10.33);\n  way[\"waterway\"=\"riverbank\"](53.39,9.73,53.74,10.33);\n  relation[\"waterway\"=\"riverbank\"](53.39,9.73,53.74,10.33);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T17:00:00+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "0441d1e6f483f81188b3747093faca1adf08b2cc68c26b4f25ada3e01ba9ad90",
+      "size_bytes": 17800118
+    },
+    {
+      "name": "osm_poi.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"office\"](53.39,9.73,53.74,10.33);\n  way[\"office\"](53.39,9.73,53.74,10.33);\n  node[\"shop\"](53.39,9.73,53.74,10.33);\n  way[\"shop\"](53.39,9.73,53.74,10.33);\n  node[\"amenity\"~\"^(school|university|hospital)$\"](53.39,9.73,53.74,10.33);\n  way[\"amenity\"~\"^(school|university|hospital)$\"](53.39,9.73,53.74,10.33);\n);\nout body center;\n",
+      "download_date": "2026-12-31T17:00:02+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "1ecd6aab785f898a975098b57c14d95e054a62d350e1076307368f4bf3ef01f3",
+      "size_bytes": 7474692
+    },
+    {
+      "name": "osm_rail_sbahn.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"~\"^(train|light_rail)$\"][\"ref\"~\"^S[0-9]+$\"](53.39,9.73,53.74,10.33);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:58+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "59bbee3d69ff7b80ec262e878d46b09a7ff02a8295ead0aec932cbe4fecd7215",
+      "size_bytes": 2128945
+    },
+    {
+      "name": "osm_rail_subway.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"=\"subway\"](53.39,9.73,53.74,10.33);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:57+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "81464936f44c840addb0ca28c4da498a946a022c12554eb6f1ac7d3a492fcf52",
+      "size_bytes": 1512760
+    },
+    {
+      "name": "osm_roads.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)(_link)?$\"](53.39,9.73,53.74,10.33);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T16:59:56+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "829e6268d8592fc09bac907de38d3d0b5b409b6562a37125c5d3e11ccbeb61f0",
+      "size_bytes": 24173442
+    },
+    {
+      "name": "osm_stops.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"station\"~\"^(subway|light_rail)$\"](53.19,9.530000000000001,53.940000000000005,10.53);\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"network\"~\"Hamburger Verkehrsverbund|HVV|S-Bahn|U-Bahn\"](53.19,9.530000000000001,53.940000000000005,10.53);\n);\nout body;\n",
+      "download_date": "2026-12-31T16:59:53+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "03df77cc46e1b0dffbd8928b70ef9ed0a08e6681552f181c3237a45f2b2aeee7",
+      "size_bytes": 202047
+    }
+  ]
+}

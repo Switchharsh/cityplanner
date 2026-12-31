@@ -1,0 +1,68 @@
+{
+  "city": "newyork",
+  "files": [
+    {
+      "name": "kontur_population_US_20261201.gpkg.gz",
+      "source_url": "https://geodata-eu-central-1-kontur-public.s3.amazonaws.com/kontur_datasets/kontur_population_US_20261201.gpkg.gz",
+      "query": null,
+      "download_date": "2026-12-31T18:34:38+00:00",
+      "licence": "CC BY 4.0 (Kontur Population, via HDX)",
+      "sha256": "f105262602f9cd250206cbf34a597bf5dc2a2a6c1e2626ff934698e5959c6db7",
+      "size_bytes": 294684955
+    },
+    {
+      "name": "osm_landuse.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"landuse\"~\"^(commercial|retail|industrial)$\"](40.49,-74.28,40.93,-73.72);\n  relation[\"landuse\"~\"^(commercial|retail|industrial)$\"](40.49,-74.28,40.93,-73.72);\n  way[\"natural\"=\"water\"](40.49,-74.28,40.93,-73.72);\n  relation[\"natural\"=\"water\"](40.49,-74.28,40.93,-73.72);\n  way[\"waterway\"=\"riverbank\"](40.49,-74.28,40.93,-73.72);\n  relation[\"waterway\"=\"riverbank\"](40.49,-74.28,40.93,-73.72);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:34:25+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "0e6419185c6dce4b321fa2b2dd0bf7a4cb553bda4075a8c8e951c68f9adbd952",
+      "size_bytes": 14314122
+    },
+    {
+      "name": "osm_poi.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"office\"](40.49,-74.28,40.93,-73.72);\n  way[\"office\"](40.49,-74.28,40.93,-73.72);\n  node[\"shop\"](40.49,-74.28,40.93,-73.72);\n  way[\"shop\"](40.49,-74.28,40.93,-73.72);\n  node[\"amenity\"~\"^(school|university|hospital)$\"](40.49,-74.28,40.93,-73.72);\n  way[\"amenity\"~\"^(school|university|hospital)$\"](40.49,-74.28,40.93,-73.72);\n);\nout body center;\n",
+      "download_date": "2026-12-31T18:34:28+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "f05354d9eb9a63911df81607a95bb5661026d69b740a3c350e9a789f39aaee12",
+      "size_bytes": 14322009
+    },
+    {
+      "name": "osm_rail_sbahn.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"~\"^(train|subway)$\"][\"network\"~\"^(LIRR|Metro-North Railroad|NJ Transit|PATH|Staten Island Railway)$\"](40.49,-74.28,40.93,-73.72);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:34:23+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "ffb2ace924d3cbb8fe0553abcedf87555bef48be1f78c48c962e75c72e7967a5",
+      "size_bytes": 10800755
+    },
+    {
+      "name": "osm_rail_subway.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"=\"subway\"][\"network\"=\"NYC Subway\"][\"name\"!~\"late night|evening|weekend\"](40.49,-74.28,40.93,-73.72);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:41:16+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "d16e663ee7696de5b1473dcd680aa3372c6aaa07f35d9d071579b9d76b951421",
+      "size_bytes": 5388631
+    },
+    {
+      "name": "osm_roads.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)(_link)?$\"](40.49,-74.28,40.93,-73.72);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:34:20+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "ccacee11563a2ada3fc6f34560dfc4089e2a5fc0b3947fe02e664d2bfd0ab211",
+      "size_bytes": 67015445
+    },
+    {
+      "name": "osm_stops.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"station\"~\"^(subway|light_rail)$\"](40.29,-74.48,41.13,-73.52);\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"network\"~\"NYC Subway|PATH|Staten Island Railway|LIRR|Metro-North Railroad|NJ Transit\"](40.29,-74.48,41.13,-73.52);\n);\nout body;\n",
+      "download_date": "2026-12-31T18:34:14+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "c08f204c235d8e5653b14b5815ac5170cef64a2e00985a965f48e27749bf4b1b",
+      "size_bytes": 1137088
+    }
+  ]
+}

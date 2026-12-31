@@ -1,0 +1,52 @@
+name: Slow evaluation
+
+# Task 6 checks that are too long for an agent session: the 20-network
+# fast/full agreement test and `metro evaluate`. Results are uploaded as an artifact.
+# A push starts it only when the evaluation model, its configuration or its test changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["task-6-*"]
+    paths:
+      - "src/metro/evaluate.py"
+      - "src/metro/rail.py"
+      - "src/metro/roads.py"
+      - "src/metro/modes.py"
+      - "src/metro/demand.py"
+      - "config/munich.yaml"
+      - "tests/test_evaluate.py"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash  # adds pipefail, so `| tee` keeps the test's exit code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: nproc && lscpu | grep "Model name"
+      - name: Agreement test (20 full evaluations)
+        env:
+          METRO_SLOW: "1"
+        run: uv run pytest -q -s tests/test_evaluate.py -k agree 2>&1 | tee agreement.log
+      - name: metro evaluate
+        if: always()
+        run: uv run metro evaluate 2>&1 | tee evaluate.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation
+          path: |
+            runs/agreement.json
+            runs/evaluation.json
+            agreement.log
+            evaluate.log

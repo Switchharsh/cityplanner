@@ -1,0 +1,162 @@
+# Model parameters for Delhi. Every value is an assumption until it is sourced. Values are
+# Munich's (config/munich.yaml) unless a comment gives a Delhi source. Study area, projection
+# and rail filters are in config/cities/delhi.yaml.
+# Known limit: the model has four modes (walk, cycle, car, rail). In Delhi most trips are by
+# bus, two-wheeler, auto-rickshaw or on foot, and car ownership is low, so the car and cycle
+# branches stand in for modes they do not describe. Mode shares and fitness for Delhi are a
+# test of the method, not a forecast. No parameter here is sourced for Delhi except
+# car_peak_time_factor.
+parameters:
+  trips_per_resident_peak_hour:
+    value: 0.20
+    status: assumption
+  target_mean_trip_km:
+    value: 7.0
+    status: assumption
+  theta:
+    value: 0.10
+    status: assumption
+  walk_kmh:
+    value: 4.8
+    status: assumption
+  cycle_kmh:
+    value: 15
+    status: assumption
+  car_constant_min:
+    value: 10
+    status: assumption
+  cycle_constant_min:
+    value: 5
+    status: assumption
+  car_occupancy:
+    value: 1.2
+    status: assumption
+  max_access_m:
+    value: 1200
+    status: assumption
+  station_offset_m:
+    value: 350
+    status: assumption
+  walk_detour_factor:
+    value: 1.3
+    status: assumption
+  demand_detour_factor:
+    value: 1.3
+    status: assumption
+  ubahn_speed_kmh:
+    value: 45
+    status: assumption
+  ubahn_dwell_s:
+    value: 30
+    status: assumption
+  ubahn_headway_min:
+    value: 5
+    status: assumption
+  sbahn_speed_kmh:
+    value: 60
+    status: assumption
+  sbahn_dwell_s:
+    value: 40
+    status: assumption
+  # Munich's value (10-min peak service, IG S-Bahn München), not sourced for Delhi. Applied
+  # to the fixed system (the Delhi-Meerut RRTS, Namo Bharat); real peak headways differ.
+  sbahn_headway_min:
+    value: 10
+    status: assumption
+  boarding_penalty_min:
+    value: 1
+    status: assumption
+  transfer_penalty_min:
+    value: 4
+    status: assumption
+  min_station_spacing_m:
+    value: 500
+    status: assumption
+  interchange_radius_m:
+    value: 300
+    status: assumption
+  bpr_b:
+    value: 0.15
+    status: assumption
+  bpr_power:
+    value: 4
+    status: assumption
+  # Peak-hour factor on the free-flow time of every road link except zone connectors; BPR
+  # congestion applies on top. Source: TomTom Traffic Index 2025, New Delhi, morning rush hour
+  # average speed 23.1 km/h (https://www.tomtom.com/traffic-index/new-delhi-traffic/, read
+  # 2026) against about 30 km/h modelled free flow: 30 / 23.1 = 1.30. Same method and doubt as
+  # Munich: TomTom's trips cover the metro area and all streets; the 30 km/h is Munich's.
+  car_peak_time_factor:
+    value: 1.30
+    status: assumption
+
+# Stop names that are one interchange but carry different names in OSM (see
+# config/berlin.yaml). Delhi: OSM names interchange stops per line, e.g. "Hauz Khas (Yellow
+# Line)" and "Hauz Khas (Magenta Line)"; groups found by listing stops of different lines within
+# 450 m of each other in the built rail.json. Noida Sector 52 (Blue) and Sector 51 (Aqua) are
+# one interchange by a walkway; New Delhi (Yellow) and the Airport Express terminal likewise.
+# The RRTS (S) shares Anand Vihar, New Ashok Nagar and Sarai Kale Khan with the metro.
+station_aliases:
+  - canonical: Anand Vihar
+    names: ["Anand Vihar (Blue Line)", "Anand Vihar (Pink Line)", "Anand Vihar"]
+  - canonical: Azadpur
+    names: ["Azadpur (Yellow Line)", "Azadpur (Pink Line)"]
+  - canonical: Dwarka - Kakrola
+    names: ["Dwarka - Kakrola (Blue Line)", "Dwarka - Kakrola (Grey Line)"]
+  - canonical: Hauz Khas
+    names: ["Hauz Khas (Yellow Line)", "Hauz Khas (Magenta Line)"]
+  - canonical: Inderlok
+    names: ["Inderlok (Red Line)", "Inderlok"]
+  - canonical: Kalkaji Mandir
+    names: ["Kalkaji Mandir"]
+  - canonical: Karkarduma
+    names: ["Karkarduma (Blue Line)", "Karkarduma (Pink Line)"]
+  - canonical: Kirti Nagar
+    names: ["Kirti Nagar (Blue Line)", "Kirti Nagar"]
+  - canonical: Lajpat Nagar
+    names: ["Lajpat Nagar (Violet Line)", "Lajpat Nagar (Pink Line)"]
+  - canonical: Madhuban Chowk
+    names: ["Madhuban Chowk"]
+  - canonical: Mayur Vihar - I
+    names: ["Mayur Vihar - I (Blue Line)", "Mayur Vihar - I (Pink Line)"]
+  - canonical: Netaji Subhash Place
+    names: ["Netaji Subhash Place (Pink Line)", "Netaji Subhash Place"]
+  - canonical: New Ashok Nagar
+    names: ["New Ashok Nagar"]
+  - canonical: New Delhi
+    names: ["New Delhi", "New Delhi Airport Express Terminal"]
+  - canonical: Noida Sector 52
+    names: ["Noida Sector 52", "Noida Sector 51"]
+  - canonical: Rajouri Garden
+    names: ["Rajouri Garden (Blue Line)", "Rajouri Garden (Pink Line)"]
+  - canonical: Sarai Kale Khan
+    names: ["Sarai Kale Khan - Nizamuddin", "Sarai Kale Khan"]
+  - canonical: Welcome
+    names: ["Welcome (Pink Line)", "Welcome"]
+
+# Road class defaults, used when a way has no usable maxspeed or lanes tag.
+# Lanes and capacity are per direction: lanes is the count in one direction, capacity is
+# vehicles per hour per lane. Speeds in km/h.
+road_classes:
+  status: assumption
+  motorway: {speed_kmh: 100, lanes: 2, capacity_per_lane_vph: 2000}
+  motorway_link: {speed_kmh: 60, lanes: 1, capacity_per_lane_vph: 1500}
+  trunk: {speed_kmh: 70, lanes: 2, capacity_per_lane_vph: 1800}
+  trunk_link: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 1200}
+  primary: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 900}
+  primary_link: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 800}
+  secondary: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 800}
+  secondary_link: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 700}
+  tertiary: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 600}
+  tertiary_link: {speed_kmh: 30, lanes: 1, capacity_per_lane_vph: 500}
+  connector: {speed_kmh: 30, lanes: 1, capacity_per_lane_vph: 100000}
+
+# Attraction weights. Per OSM feature for points, per hectare for land use.
+attraction_weights:
+  status: assumption
+  office: 1.0
+  shop: 1.0
+  school: 1.0
+  university: 5.0
+  hospital: 5.0
+  landuse_per_ha: 0.1

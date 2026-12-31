@@ -133,12 +133,106 @@ Numbered D1, D2, ... Numbers are never reused.
 
 - `fast` keeps the car times of the baseline's full run (`frozen_car`). It rebuilds only rail times and mode shares, with no road assignment.
 - The agreement test (`tests/test_evaluate.py`, seed 20260101) compares fast with full fitness on 20 networks: the baseline, the real network, 4 real subsets (1 to 7 of the 8 real lines) and 14 random networks. Each random network has 1 to 8 lines and stays within the real network's U-Bahn cost.
-- Result: Spearman rho 0.976 (threshold 0.9). Fast median time per network is at most 74 ms (threshold 150 ms), measured with one BLAS thread.
+- Result: Spearman rho 0.976 (threshold 0.9). Fast median time per network is at most 90.8 ms (threshold 150 ms) on a 4-core GitHub runner with one BLAS thread (run 52974593892); 160.6 ms was seen once on a machine with load average about 26.
 
 ## D25. Other modelling choices in evaluate.py (task 6)
 
 - The S-Bahn is part of every network, including the baseline. Candidates within `interchange_radius_m` of an S-Bahn station merge into it.
 - Zone pairs with no road route get zero car share. There are 1847 such pairs with trips, carrying 58.4 of 375,169 peak trips. Their car time is inf, and `shares_and_perceived_time` gives an unavailable mode weight 0.
+
+## D26. Evolution loop choices (task 8.2)
+
+- Random generators: the whole initial population uses `default_rng([seed, 0])`, because `initial_population` takes one generator for its 10% greedy share. Child `i` of generation `g >= 1` uses `default_rng([seed, g, i])` for selection, crossover, mutation and any fresh random network.
+- Ranking is a stable sort by `(fitness, genome_hash)`. Elites are the first `elites` of that order. A tournament draws `tournament` distinct members of the selection pool without replacement and takes the best ranked. A second parent is drawn only when crossover happens.
+- The champion is first set at generation 1, from generations 0 and 1 together. After that it changes on any strict improvement, and each change writes `champions/gen-NNNNN.json`.
+- Stagnation counts generations since the champion last improved by at least `finish_tol` relative to the champion fitness at the previous counted improvement. Smaller improvements still update the champion but do not reset the counter.
+- Stagnation reset: when the counter after a generation equals `stagnation_reset`, the next generation leaves the worst `round(reset_fraction * population)` parents out of selection, and its last that many places are fresh `random_network`s. This keeps one fitness call per generation. Equality means one reset per stagnation period.
+- `finished` is set when the counter reaches `finish_after`. With `finish_after = 5` and constant fitness the run stops at generation 6.
+- Fitness is cached in memory by `genome_hash`. On resume the cache is rebuilt from the saved population only, so some networks may be evaluated again. That costs time but does not change results, as long as the fitness function is deterministic.
+- `state.json` also stores the evolution settings, budget, line limit, the champion, the stagnation counter and its reference fitness. Resume refuses on any difference in these or in either hash. On resume, history lines past the saved generation (left by a crash between the history append and the state write) are dropped. State and champion files are written to a temp file and renamed. History is appended one line per generation.
+- History lines contain `generation`, `champion_fitness`, `best_fitness`, `median_fitness`, `stagnation` and `reset`. They have no timings and no evaluation counts, so a resumed run's history equals an uninterrupted run's.
+
+## D27. `metro evolve` pipeline (task 8.2)
+
+- The baseline car times come from one full baseline run in the parent process. They are cached as `run_dir/baseline_car.npy`, with `baseline_car.json` holding the config and snapshot hashes. If the hashes differ, the baseline is recomputed. Workers load the frozen car times from that file.
+- With `--population` below 160, elites keep the design share: `max(1, round(population * 8 / 160))`. Tournament size and the other settings stay at the design values.
+- `pool.map` with chunksize `max(1, batch // (4 * workers))` returns results in input order.
+
+## D28. Model calibration applied (P1-P3, owner approved)
+
+- Diagnosis in `reports/model-calibration.md`. No code bug was found; N3 comes from car volume, not lane defaults.
+- P1: rail uses common-lines waiting (design 4.3). Where several lines run between the same neighbouring stations, the wait is half the combined headway, 1/sum(1/h_i)/2, and the traveller boards the first train. Changing to a single line or another line set is a transfer. This also applies to shared U-Bahn sections, real or evolved.
+- P2: `sbahn_headway_min` 20 -> 10, per IG S-Bahn München Takt10. An upper bound applied to all lines, not per line.
+- P3: `car_peak_time_factor` 1.47 on the free-flow time of all non-connector road links, per TomTom Munich morning rush 20.4 km/h against about 30 km/h modelled. The area TomTom covers is uncertain.
+- Agreement test after the change (GitHub run 52992797806): Spearman rho 0.923 (threshold 0.9, was 0.976), fast max 104.3 ms.
+- Full results: baseline car 56.7%, rail 4.5%; real network car 54.5%, rail 9.7%. Fitness is not comparable with runs before this change.
+- Known limits accepted by the owner: no bus or tram, no trips within a zone, roads tertiary and above only, the three-nearest-nodes connector rule. The remaining gap to the SrV 2023 mode split is accepted.
+
+## D29. Comparison choices (task 9)
+
+- Sensitivity uses fast evaluation. Theta, headway (U and S together) and transfer penalty keep car times frozen at the main baseline. Trips per resident and mean trip distance change the trip matrix, so each of those 4 cases runs its own full baseline and freezes those car times.
+- The station cost case keeps the main fast fitness and recomputes both costs; the champion wins only if its fitness is lower and its cost is within the changed budget.
+- Overlaps use candidate positions; track is straight segments between stops, each stop pair counted once. The champion is the newest `champions/gen-*.json`. Ties count as a loss; overlap equal to the 95th percentile does not count as "Rediscovered".
+
+## D30. Website data format (task 10)
+
+- The website team's schemas in `../metro-web` were not available. The owner asked for the format to be designed here: `web/schemas/` holds JSON Schema (draft 2020-12) for summary, networks, timeline, city and traffic. Every file has `schema_version` and `sample`.
+- `jsonschema` is a dev dependency only. It is imported inside `metro.export.validate_dir`, which runs in tests, in CI and at the end of `metro export`.
+- The snapshot has no park layer, so `city.geojson` lists `missing_layers: ["park"]`. Congested length counts directed links with volume over capacity, excluding connectors.
+- Full results for the baseline, real network and champion are cached in `run_dir/full_results.npz`, keyed by hashes and lines.
+
+## D31. Nightly evolution (task 11)
+
+- Evolution stops at the first generation boundary after `max_minutes`, counted from the start of `metro evolve` (baseline included); no time is stored, so results do not depend on it.
+- `config/run.yaml` names the one active run folder. A folder whose state has another config or snapshot hash is refused before the baseline runs, and stays in git, never resumed or exported.
+- `evolve.yml` validates inputs with `metro validate` and results with `metro export`; if export fails nothing is committed. Scheduled runs need `gate.py ready 2`; manual runs with `commit: false` upload an artifact instead.
+- `baseline_car.npy` (7.1 MB) is committed with the run folder so later runs skip the baseline.
+
+## D32. Website (tasks 12 and 15)
+
+- The website team's version in `../metro-web` was not available, so `scripts/import_web.py` was not used. The owner asked for the site to be built here.
+- Data shape checks are hand-written in `web/src/validate.ts`, with no new runtime dependency; full JSON Schema validation stays in Python. maplibre-gl is the only runtime dependency (design stack); @playwright/test and @types/node are dev dependencies.
+- The MapLibre style has no glyphs, sprites or tiles; labels are HTML. The timeline steps through frames, using networks.json for the champion frame and straight segments between stops for older frames.
+- Playwright runs at 360x740 and 1280x800 (design section 11 names 390x844 and 1440x900; both pairs cover phone and desktop).
+
+## D33. More cities (task 17)
+
+- City keys live in `config/cities/<city>.yaml` (study area, projection, population range, Kontur source, rail filters, paths). Model parameters stay in `config/<city>.yaml`. `config/munich.yaml` is byte-identical, so the active Munich run still resumes.
+- Munich is unchanged: the generated Overpass queries and Kontur URL equal `data/munich/manifest.json` (tests), fast fitness with frozen free-flow car times is bitwise identical before and after, and `metro validate` output is byte-identical.
+- Study areas cover each city and hold every U-Bahn station with at least 2 km margin: Berlin 52.34/13.09/52.68/13.76 (EPSG:25833), Hamburg 53.39/9.73/53.74/10.33 (EPSG:25832). Population ranges: Berlin 3.0-5.0 M, Hamburg 1.5-3.0 M.
+- `car_peak_time_factor` from TomTom 2025 morning rush: Berlin 30/19 = 1.58, Hamburg 30/20.3 = 1.48. All other Berlin and Hamburg parameters, including S-Bahn headway, are Munich's values, marked assumption.
+- Rings close on their first station; a branched line becomes one service per branch over the shared trunk, each with the line's headway. This overstates trunk frequency. Berlin aliases for differently named stops are in `config/berlin.yaml`.
+- Known data gap: the OSM U6 relations in Berlin list only 24 stops; Kurt-Schumacher-Platz to Alt-Tegel is missing.
+
+## D34. GPU scoring (task 16)
+
+- `src/metro/gpu.py` finds shortest paths per vehicle and per leg between stations by repeated min-plus squaring. It is the same model as the CPU search; only the order of additions differs.
+- torch comes from default PyPI in the optional `gpu` group and is never installed by CI or the nightly run.
+- GPU runs use their own folders (`runs/<city>/gpu-seed-N`) and are refused in the active nightly folder. `state.json` records any device other than cpu (a missing field means cpu), and a run refuses to resume on another device. Champions store the CPU fast fitness; a gap over 0.001 min raises an error.
+- Verified only with torch on the CPU: largest difference from the CPU fast evaluation over 200 Munich networks is 7.1e-15 min. The cloud sandbox has no GPU (`nvidia-smi` not found), so the CUDA path is untested and the task 16.3 timing (at least 3 times faster at population 2,000) is not measured.
+
+## D35. City switch and batch run (task 18)
+
+- Website data per city in `web/public/data/<city>/`, Munich included. `cities.json` is written by `metro export` and validated against `cities.schema.json`. The site loads only the chosen city (`?city=`).
+- `scripts/checkpoint-4.sh`: batch runs go to `runs/<city>/gpu-seed-N`; the pilot is seed 1's first 20 generations. The published champion is the seed with the lowest CPU full fitness in `comparison.json` (ties go to the lower seed). `runs/<city>/seeds.json` holds min, median and max and the overlap per seed; `summary.seeds` is optional.
+- Berlin and Hamburg website tests use made-up fixtures marked `sample: true`; no real pilot results for them exist yet.
+
+## D36. GitHub Pages (owner request)
+
+- The site's base path comes from `BASE_PATH` at build time: `/` for Cloudflare Pages, `/cityplanner/` for GitHub Pages via `.github/workflows/pages.yml`. All runtime URLs are built from `import.meta.env.BASE_URL` (`web/src/paths.ts`). CI runs the e2e suite at both bases.
+
+## D37. Delhi and New York (owner request)
+
+- Delhi: box 28.31/76.89/28.77/77.57, EPSG:32643. U = Delhi Metro lines 1-9 and Airport Express, Noida Aqua Line, Rapid Metro Gurgaon. S = RRTS (Namo Bharat) only, because suburban EMU trains in OSM are single-train relations without refs.
+- New York: box 40.49/-74.28/40.93/-73.72, EPSG:32618. U = 23 NYC Subway services, without late-night, evening, weekend and express variants. S = the LIRR, Metro-North, NJ Transit, PATH and Staten Island Railway lines whose OSM relations form usable lines in the box. NYC uses `road_simplify_m` 5 (display geometry only, for the 20 MB limit) and `line_station_merge_m` 400.
+- All model parameters are Munich's values marked assumption, except `car_peak_time_factor` from the TomTom 2025 morning rush (New Delhi 1.30, New York 1.82). The four-mode model (walk, cycle, car, rail) is a poor fit for Delhi, where two-wheelers, buses and auto-rickshaws carry much of the traffic.
+- Fast evaluation takes 0.7-0.8 s (New York) and 2.2-2.3 s (Delhi) per network, against the 150 ms target, because of the zone count. Evolution there is impractical until a coarser zone grid per city is added.
+
+## D38. Chance level fills the budget (stage 2 issue S1; changes D29)
+
+- Each of the 200 chance networks (seed 20240) starts as `genome.random_network` on the real budget and line limit, then grows with `add_line` (or `extend_end` at the line limit) and `repair`, keeping a step only if it raises the cost, until it uses at least 90% of the budget. A network that has not got there after 400 steps is redrawn; compare raises an error after 5 x n redraws.
+- Before this change chance networks used a median of 46% of the budget against the champion's 99.9%, which made the chance overlap too low (real stations matched: median 27%, 95th percentile 46%). Now: 91% of the budget, median 43.8%, 95th percentile 56.3%. The champion's 66.7% is still above it.
+- Compare reuses full results from `full_results.npz` when the config hash, snapshot hash and lines match.
 
 ## Later
 

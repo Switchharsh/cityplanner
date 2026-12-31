@@ -1,0 +1,36 @@
+# City settings for Hamburg (requirement 11). Model parameters are in config/hamburg.yaml.
+display_name: Hamburg
+
+# Study area: a lat/lon box around the city of Hamburg (the Land without Neuwerk, about
+# 53.39 to 53.74 N and 9.73 to 10.33 E). It holds every U-Bahn station with the 2 km margin,
+# including the U1 branches into Schleswig-Holstein (Norderstedt, Großhansdorf 10.287 E).
+# S-Bahn lines towards Stade, Wedel, Aumühle and Kaltenkirchen are cut at the box edge.
+study_area:
+  south: 53.39
+  west: 9.73
+  north: 53.74
+  east: 10.33
+
+# Metric projection for all geometry: ETRS89 / UTM zone 32N (Hamburg lies at 10.0 E).
+projection: EPSG:25832
+
+# Residents in the study area accepted by `metro validate`. Hamburg has about 1.9 million
+# residents (Statistikamt Nord, 2024); the box adds Norderstedt and other suburbs.
+population:
+  min: 1500000
+  max: 3000000
+
+kontur:
+  hdx_package: kontur-population-germany
+  file_prefix: kontur_population_DE_
+
+# OSM rail: U-Bahn operated by Hamburger Hochbahn, S-Bahn by S-Bahn Hamburg GmbH (DB).
+# S-Bahn lines since December 2023: S1, S2, S3, S5.
+osm:
+  stop_networks: "Hamburger Verkehrsverbund|HVV|S-Bahn|U-Bahn"
+  subway:
+    relations: 'relation["route"="subway"]'
+    refs: [U1, U2, U3, U4]
+  sbahn:
+    relations: 'relation["route"~"^(train|light_rail)$"]["ref"~"^S[0-9]+$"]'
+    refs: [S1, S2, S3, S5]

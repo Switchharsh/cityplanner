@@ -1,7 +1,8 @@
 """`metro validate`: checks on the committed snapshot (design section 3, requirement 6).
 
-Reads only committed files: snapshot.json, rail.json, layers.geojson, manifest.json and
-config/munich.yaml. Never touches data/raw, so it runs in CI without downloads.
+Reads only committed files: data/<city>/snapshot.json, rail.json, layers.geojson,
+manifest.json and config/cities/<city>.yaml (study area, projection and population bounds).
+Never touches data/raw, so it runs in CI without downloads.
 """
 
 from __future__ import annotations
@@ -19,17 +20,15 @@ from pyproj import Transformer
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
+from metro.city import City
 from metro.fetch import Bbox, load_study_area
-from metro.snapshot import CONFIG_PATH, OUT_DIR
+from metro.snapshot import snapshot_crs
 
-POP_MIN = 1_200_000
-POP_MAX = 2_500_000
 SCC_MIN_SHARE = 0.95
 MARGIN_M = 2000.0
 MAX_BYTES = 20_000_000
 CONNECTOR = "connector"
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-TO_METRES = Transformer.from_crs("EPSG:4326", "EPSG:25832", always_xy=True)
 
 
 class InputError(Exception):
@@ -47,14 +46,24 @@ class Inputs:
     config: Path
 
     @classmethod
-    def default(cls) -> Inputs:
+    def for_city(cls, city: City) -> Inputs:
         return cls(
-            snapshot=OUT_DIR / "snapshot.json",
-            rail=OUT_DIR / "rail.json",
-            layers=OUT_DIR / "layers.geojson",
-            manifest=OUT_DIR / "manifest.json",
-            config=CONFIG_PATH,
+            snapshot=city.snapshot_path,
+            rail=city.rail_path,
+            layers=city.layers_path,
+            manifest=city.manifest_path,
+            config=city.city_path,
         )
+
+
+@dataclass(frozen=True)
+class CityKeys:
+    """What validate reads from the city config."""
+
+    area: Bbox
+    projection: str
+    population_min: int
+    population_max: int
 
 
 @dataclass(frozen=True)
@@ -97,12 +106,22 @@ def _load_object(path: Path) -> dict[str, Any]:
     return cast(dict[str, Any], data)
 
 
-def _study_area(path: Path) -> Bbox:
+def _city_keys(path: Path) -> CityKeys:
     _load_text(path)
     try:
-        return load_study_area(path)
+        area = load_study_area(path)
     except (KeyError, TypeError, ValueError, AttributeError, yaml.YAMLError) as exc:
         raise InputError(f"{path}: no valid study_area ({exc!r})") from exc
+    doc: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
+    projection = doc.get("projection")
+    population = doc.get("population")
+    if not isinstance(projection, str) or not projection:
+        raise InputError(f"{path}: no projection")
+    if not isinstance(population, dict) or not all(
+        isinstance(population.get(k), int) for k in ("min", "max")
+    ):
+        raise InputError(f"{path}: population needs integer min and max")
+    return CityKeys(area, projection, int(population["min"]), int(population["max"]))
 
 
 def _is_number(value: Any) -> bool:
@@ -113,22 +132,26 @@ def _is_number(value: Any) -> bool:
     )
 
 
-def _study_box_metres(area: Bbox) -> tuple[float, float, float, float]:
-    """Bounding box (min x, min y, max x, max y) of the study box in EPSG:25832 metres."""
+def _to_metres(projection: str) -> Transformer:
+    return Transformer.from_crs("EPSG:4326", projection, always_xy=True)
+
+
+def _study_box_metres(area: Bbox, projection: str) -> tuple[float, float, float, float]:
+    """Bounding box (min x, min y, max x, max y) of the study box in projected metres."""
     t = np.linspace(area.west, area.east, 201)
     s = np.linspace(area.south, area.north, 201)
     lons = np.concatenate([t, t, np.full_like(s, area.west), np.full_like(s, area.east)])
     lats = np.concatenate([np.full_like(t, area.south), np.full_like(t, area.north), s, s])
-    xs, ys = TO_METRES.transform(lons, lats)
+    xs, ys = _to_metres(projection).transform(lons, lats)
     x = np.asarray(xs, dtype=float)
     y = np.asarray(ys, dtype=float)
     return float(x.min()), float(y.min()), float(x.max()), float(y.max())
 
 
-def _check_population(zones: list[dict[str, Any]]) -> Check:
+def _check_population(zones: list[dict[str, Any]], low: int, high: int) -> Check:
     total = sum(float(z["population"]) for z in zones)
-    passed = POP_MIN <= total <= POP_MAX
-    detail = f"{total:,.0f} residents, bounds {POP_MIN:,} to {POP_MAX:,}"
+    passed = low <= total <= high
+    detail = f"{total:,.0f} residents, bounds {low:,} to {high:,}"
     return Check("population", passed, detail)
 
 
@@ -178,14 +201,17 @@ def _check_non_empty(counts: dict[str, int]) -> Check:
 
 
 def _check_margin(
-    stations: dict[Any, dict[str, Any]], u_ids: list[Any], box: tuple[float, float, float, float]
+    stations: dict[Any, dict[str, Any]],
+    u_ids: list[Any],
+    box: tuple[float, float, float, float],
+    projection: str,
 ) -> Check:
     known = [sid for sid in u_ids if sid in stations]
     if not known:
         return Check("U-Bahn inside box", False, "no U-Bahn stations to check")
     lons = np.array([float(stations[s]["lon"]) for s in known], dtype=float)
     lats = np.array([float(stations[s]["lat"]) for s in known], dtype=float)
-    xs, ys = TO_METRES.transform(lons, lats)
+    xs, ys = _to_metres(projection).transform(lons, lats)
     x = np.asarray(xs, dtype=float)
     y = np.asarray(ys, dtype=float)
     min_x, min_y, max_x, max_y = box
@@ -253,8 +279,13 @@ def _validate(inputs: Inputs) -> Report:
     rail = _load_object(inputs.rail)
     layers = _load_object(inputs.layers)
     manifest = _load_object(inputs.manifest)
-    area = _study_area(inputs.config)
-    box = _study_box_metres(area)
+    keys = _city_keys(inputs.config)
+    if snapshot_crs(snap) != keys.projection:
+        raise InputError(
+            f"{inputs.snapshot}: built in {snapshot_crs(snap)}, but {inputs.config} says "
+            f"{keys.projection}"
+        )
+    box = _study_box_metres(keys.area, keys.projection)
 
     zones: list[dict[str, Any]] = snap["zones"]
     candidates: list[dict[str, Any]] = snap["candidates"]
@@ -276,7 +307,7 @@ def _validate(inputs: Inputs) -> Report:
 
     report = Report()
     report.checks = [
-        _check_population(zones),
+        _check_population(zones, keys.population_min, keys.population_max),
         _check_scc(len(nodes), n_road, road_links),
         _check_zone_connectors(connectors, n_road, len(zones)),
         _check_non_empty(
@@ -289,7 +320,7 @@ def _validate(inputs: Inputs) -> Report:
                 "layer features": len(features),
             }
         ),
-        _check_margin(stations, u_ids, box),
+        _check_margin(stations, u_ids, box, keys.projection),
         _check_u_candidates(stations, u_ids, candidate_ids),
         _check_manifest(manifest),
         _check_size([inputs.snapshot, inputs.rail, inputs.layers]),
@@ -345,6 +376,6 @@ def run(inputs: Inputs, out: TextIO) -> int:
     return 0
 
 
-def run_default() -> int:
-    """`metro validate` on the committed files in data/munich and config/munich.yaml."""
-    return run(Inputs.default(), sys.stdout)
+def run_default(city: City) -> int:
+    """`metro validate` on the committed files in data/<city> and config/cities/<city>.yaml."""
+    return run(Inputs.for_city(city), sys.stdout)

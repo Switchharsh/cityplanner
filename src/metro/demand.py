@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from metro.snapshot import Point2, metres, param
+from metro.snapshot import DEFAULT_CRS, Point2, metres, param, snapshot_crs
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -35,11 +35,11 @@ class Demand:
     mean_km: float  # trip-weighted mean of the detoured distance
 
 
-def distances_km(points: Sequence[Point2], detour: float) -> FloatArray:
+def distances_km(points: Sequence[Point2], detour: float, crs: str = DEFAULT_CRS) -> FloatArray:
     """Straight-line distance between all zone pairs in km, times the detour factor."""
     if not np.isfinite(detour) or detour <= 0:
         raise ValueError("detour factor must be positive and finite")
-    xy = np.asarray(metres(points), dtype=np.float64).reshape(-1, 2)
+    xy = np.asarray(metres(points, crs), dtype=np.float64).reshape(-1, 2)
     diff = xy[:, None, :] - xy[None, :, :]
     straight_m = np.hypot(diff[..., 0], diff[..., 1])
     return straight_m * detour / 1000.0
@@ -183,5 +183,5 @@ def estimate_demand(snapshot_path: Path, config: Mapping[str, Any]) -> Demand:
         raise ValueError("attractions sum to zero")
     # The snapshot stores rounded attractions scaled to the productions. Rescale them exactly.
     attractions = attraction * (float(productions.sum()) / attraction_total)
-    distance = distances_km(points, param(config, "demand_detour_factor"))
+    distance = distances_km(points, param(config, "demand_detour_factor"), snapshot_crs(data))
     return calibrate(productions, attractions, distance, param(config, "target_mean_trip_km"))
