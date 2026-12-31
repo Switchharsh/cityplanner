@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05070f" />
+    <title>Method, limits and credits · Metro Evolver</title>
+    <meta name="description" content="How Metro Evolver models travel in Munich, what it leaves out, and where its data comes from." />
+    <meta property="og:title" content="Metro Evolver: method and limits" />
+    <meta property="og:image" content="/share.png" />
+  </head>
+  <body>
+    <main class="text-page">
+      <nav aria-label="Site" class="small"><a href="./">← Back to the map</a> · <a href="https://github.com/Switchharsh/cityplanner">Source code</a></nav>
+      <h1>Method, limits and credits</h1>
+      <p class="note"><strong>This is an experiment, not planning advice.</strong> It shows what a simple travel model rewards, not what Munich should build.</p>
+      <p id="sample-banner" class="banner" role="status" hidden>Sample data: the files behind this site are hand-made for testing. The figures are not results.</p>
+
+      <h2>What the site shows</h2>
+      <p>
+        A computer search (an evolutionary algorithm) designs metro networks for Munich within the build budget of the real U-Bahn
+        and with at most as many lines. Each candidate is scored in a travel model of the morning peak hour. The best one, the
+        <em>champion</em>, is compared with the real U-Bahn and with the S-Bahn alone. Every figure on the site is read from the
+        exported result files; none is typed in by hand.
+      </p>
+
+      <h2>How the model works</h2>
+      <ul>
+        <li><strong>Zones and residents.</strong> The city is split into hexagons (H3 resolution 8). Residents come from Kontur Population.</li>
+        <li><strong>Trips.</strong> A gravity model sends trips from where people live to where shops, offices, schools, universities, hospitals and commercial land are. These mapped places stand in for job counts and are the weakest input.</li>
+        <li><strong>Modes.</strong> Each trip is shared between walking, cycling, car and rail by a logit model of travel time.</li>
+        <li><strong>Roads.</strong> Car trips are assigned to the main road network (tertiary and above) until no driver can save time by switching route, so congestion slows cars down.</li>
+        <li><strong>Rail.</strong> U-Bahn and S-Bahn times include walking to the station, waiting half the headway, riding, and a penalty for each transfer.</li>
+        <li><strong>Score.</strong> The fitness is the <em>perceived travel time</em>: the average over all trips of the logit expected minimum time across modes. Lower is better. Average trip time is shown separately, because a useful new option can raise it.</li>
+        <li><strong>Cost.</strong> Unique track length, plus a fixed amount per station and per line length, in model units. The budget is the same formula applied to the real U-Bahn.</li>
+        <li><strong>Fair start.</strong> The search never sees the real U-Bahn. Matching it is checked afterwards against random networks on the same budget (chance level).</li>
+      </ul>
+
+      <h2>Known limits</h2>
+      <ul id="limits">
+        <li>Trips are estimated from residents and mapped places, not observed journeys.</li>
+        <li>Buses and trams are missing for every network, which overstates the value of rail.</li>
+        <li>Trains never fill up.</li>
+        <li>Costs ignore geology, rivers, buildings and land.</li>
+        <li>The real U-Bahn grew over decades around older constraints. The evolved one starts with a clean map and today's population, partly shaped by the real U-Bahn. That favours the evolved network on freedom and the real network on demand.</li>
+        <li>Trips within a zone are left out, roads below tertiary are left out, and each zone joins the road network at its three nearest junctions.</li>
+      </ul>
+
+      <h2>Calibration</h2>
+      <p>
+        The model was calibrated once: rail waiting uses common lines (where several lines share a section, people take the first
+        train), the S-Bahn runs every 10 minutes as an upper bound, and free-flow car times are slowed to match a published
+        Munich morning rush speed. The modelled mode split still differs from the Munich travel survey (SrV 2023); the owner
+        accepted that gap. Treat the shares below as model output, not as a description of Munich.
+      </p>
+      <div id="mode-split"></div>
+
+      <h2>This build</h2>
+      <dl id="run"></dl>
+
+      <h2>Data credits and licences</h2>
+      <ul>
+        <li>
+          Streets, rail lines, stations, water, land use and points of interest: <strong>© OpenStreetMap contributors</strong>,
+          available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence (ODbL) 1.0</a>.
+          See <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>. Downloaded through the Overpass API.
+        </li>
+        <li>
+          Residents per hexagon: <strong>Kontur Population</strong> (Germany), via the Humanitarian Data Exchange (HDX),
+          licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        </li>
+        <li>Map drawing: <a href="https://maplibre.org/">MapLibre GL JS</a> (BSD 3-Clause). The base map is drawn from the project's own data; no map tiles, fonts or trackers are loaded from other servers.</li>
+      </ul>
+      <p class="small muted">Code: <a href="https://github.com/Switchharsh/cityplanner">github.com/Switchharsh/cityplanner</a></p>
+    </main>
+    <script type="module" src="/src/method.ts"></script>
+  </body>
+</html>

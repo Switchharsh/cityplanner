@@ -1,11 +1,13 @@
-"""`metro evolve`: run the evolver on Munich with the fast fitness in worker processes.
+"""`metro evolve`: run the evolver on one city with the fast fitness in worker processes.
 
 This module wires the data to `metro.evolve`, which itself never sees the data. The budget and
 line limit come from the real U-Bahn lines here, as numbers only.
 
 Without `--run-dir` the run folder, seed and time limit come from `config/run.yaml`, which names
-the one active run folder (design section 10, requirement 8.7). With `--run-dir` only `--seed`
-and `--max-minutes` apply (seed 42 and no time limit by default).
+the one active run folder (design section 10, requirement 8.7). That file belongs to the city
+whose config names it in `paths.run_config` (Munich). Other cities, and every city with
+`--run-dir`, use only `--seed` and `--max-minutes` (seed 42 and no time limit by default); the
+default folder is runs/<city>/seed-<seed>.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from typing import Any
 import numpy as np
 import yaml
 
-from metro import snapshot
+from metro.city import CityError, add_city_argument, load_city
 from metro.evaluate import Evaluator, FloatArray, Study
 from metro.evolve import STATE_FILE, EvolveConfig, load_state, run
 from metro.genome import CityInputs, Network
@@ -136,7 +138,8 @@ def _positive(text: str) -> float:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="metro evolve", description="Evolve a metro for Munich.")
+    p = argparse.ArgumentParser(prog="metro evolve", description="Evolve a metro for a city.")
+    add_city_argument(p)
     p.add_argument("--seed", type=int, default=None, help=f"default from {RUN_CONFIG}, else 42")
     p.add_argument("--generations", type=int, default=300)
     p.add_argument("--workers", type=int, default=os.cpu_count() or 1)
@@ -144,7 +147,7 @@ def _parser() -> argparse.ArgumentParser:
         "--run-dir",
         type=Path,
         default=None,
-        help=f"default active_run from {RUN_CONFIG}, else runs/munich/seed-{{seed}}",
+        help=f"default active_run from {RUN_CONFIG}, else runs/<city>/seed-{{seed}}",
     )
     p.add_argument("--population", type=int, default=DEFAULT_POPULATION)
     p.add_argument(
@@ -168,10 +171,19 @@ def evolve_config(seed: int, population: int) -> EvolveConfig:
 def run_default(argv: Sequence[str] | None = None) -> int:
     """`metro evolve`. Returns an exit code."""
     start_clock = time.monotonic()
-    args = _parser().parse_args(list(argv) if argv is not None else None)
-    root = snapshot.CONFIG_PATH.parent.parent
-    run_cfg_path = root / RUN_CONFIG
-    run_cfg = load_run_config(run_cfg_path) if run_cfg_path.exists() else None
+    parser = _parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    try:
+        city = load_city(args.city)
+    except CityError as exc:
+        parser.error(str(exc))
+    root = city.root
+    run_cfg_path = city.run_config
+    run_cfg = (
+        load_run_config(run_cfg_path)
+        if run_cfg_path is not None and run_cfg_path.exists()
+        else None
+    )
     seed: int = args.seed if args.seed is not None else (run_cfg["seed"] if run_cfg else 42)
     run_dir: Path
     max_minutes: float | None = args.max_minutes
@@ -189,19 +201,19 @@ def run_default(argv: Sequence[str] | None = None) -> int:
         if max_minutes is None:
             max_minutes = run_cfg["max_minutes"]
     else:
-        run_dir = root / "runs" / "munich" / f"seed-{seed}"
+        run_dir = city.runs_dir / f"seed-{seed}"
     deadline = None if max_minutes is None else start_clock + 60.0 * max_minutes
-    snap_path = root / "data/munich/snapshot.json"
-    rail_path = root / "data/munich/rail.json"
+    snap_path = city.snapshot_path
+    rail_path = city.rail_path
     hashes = {
-        "config_hash": _sha256(snapshot.CONFIG_PATH),
+        "config_hash": _sha256(city.config_path),
         "snapshot_hash": _sha256(snap_path),
     }
     if (refusal := replaced_run(run_dir, hashes)) is not None:
         print(refusal, file=sys.stderr)  # before the baseline, which would overwrite its cache
         return 1
     start = time.perf_counter()
-    config = load_config(snapshot.CONFIG_PATH)
+    config = load_config(city.config_path)
     study = Study.load(snap_path, rail_path, config)
     ev = Evaluator(study, config)
     real = [list(line) for line in study.real_u_lines]

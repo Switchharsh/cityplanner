@@ -1,7 +1,7 @@
 """Command-line entry point for the metro evolver.
 
 `fetch`, `build`, `validate`, `evaluate`, `evolve`, `compare` and
-`export` are implemented.
+`export` are implemented. Each takes `--city NAME` (a file in config/cities/, default munich).
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ import argparse
 import sys
 
 from metro import compare, evaluate, export, fetch, pipeline, snapshot, validate
+from metro.city import parse_city
 
 COMMANDS: tuple[str, ...] = (
     "fetch",
@@ -41,15 +42,14 @@ def main(argv: list[str] | None = None) -> int:
         return compare.run_default(rest)
     if args.command == "export":
         return export.run_default(rest)
-    if rest:
-        parser.error(f"unrecognized arguments: {' '.join(rest)}")
+    city = parse_city(f"metro {args.command}", rest)  # --city only; anything else is an error
     if args.command == "fetch":
-        return fetch.run_default()
+        return fetch.run_default(city)
     if args.command == "build":
-        return snapshot.run_default()
+        return snapshot.run_default(city)
     if args.command == "validate":
-        return validate.run_default()
+        return validate.run_default(city)
     if args.command == "evaluate":
-        return evaluate.run_default()
+        return evaluate.run_default(city)
     print(f"metro {args.command}: not implemented", file=sys.stderr)
     return 2

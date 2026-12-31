@@ -54,7 +54,7 @@ from typing import Any
 import numpy as np
 
 from metro import cost as cost_module
-from metro import snapshot
+from metro.city import CityError, add_city_argument, load_city
 from metro.cost import NetworkCost
 from metro.evaluate import Evaluator, FloatArray, Result, Study
 from metro.evolve import CHAMPION_DIR, STATE_FILE
@@ -202,18 +202,19 @@ def headline(
     chance_p95: float,
     champion_wins_full: bool,
     sensitivity_win_share: float,
+    city: str = "Munich",
 ) -> Headline:
-    """The headline allowed by the results (design section 8)."""
+    """The headline allowed by the results (design section 8). `city` is the display name."""
     rediscovered = station_overlap_real > chance_p95
     beat = champion_wins_full and sensitivity_win_share >= BEAT_SHARE
     if rediscovered and beat:
-        text = "Evolution rediscovered much of Munich's U-Bahn and beat it in this simulation"
+        text = f"Evolution rediscovered much of {city}'s U-Bahn and beat it in this simulation"
     elif rediscovered:
-        text = "Evolution rediscovered much of Munich's U-Bahn"
+        text = f"Evolution rediscovered much of {city}'s U-Bahn"
     elif beat:
-        text = "An evolved network beat Munich's U-Bahn in this simulation"
+        text = f"An evolved network beat {city}'s U-Bahn in this simulation"
     else:
-        text = "An evolved metro for Munich, compared with the real U-Bahn"
+        text = f"An evolved metro for {city}, compared with the real U-Bahn"
     return Headline(text=text, rediscovered=rediscovered, beat=beat)
 
 
@@ -314,7 +315,7 @@ def latest_champion(run_dir: Path) -> dict[str, Any]:
 
 
 def _matching_report(path: Path, hashes: Mapping[str, str]) -> dict[str, Any] | None:
-    """runs/evaluation.json if it records the same config and snapshot hashes, else None."""
+    """The evaluation report if it records the same config and snapshot hashes, else None."""
     if not path.exists():
         return None
     report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
@@ -334,7 +335,8 @@ def _cached_car(run_dir: Path, hashes: Mapping[str, str]) -> FloatArray | None:
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="metro compare", description="Compare champion and real.")
-    p.add_argument("--run-dir", type=Path, default=None, help="default runs/munich/seed-42")
+    add_city_argument(p)
+    p.add_argument("--run-dir", type=Path, default=None, help="default runs/<city>/seed-42")
     p.add_argument("--chance", type=int, default=CHANCE_NETWORKS, help="random networks")
     p.add_argument("--chance-seed", type=int, default=CHANCE_SEED)
     p.add_argument("--workers", type=int, default=os.cpu_count() or 1)
@@ -343,14 +345,18 @@ def _parser() -> argparse.ArgumentParser:
 
 def run_default(argv: Sequence[str] | None = None) -> int:
     """`metro compare`: write run_dir/comparison.json and, with matplotlib, comparison.png."""
-    args = _parser().parse_args(list(argv) if argv is not None else None)
+    parser = _parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
     t0 = time.perf_counter()
-    root = snapshot.CONFIG_PATH.parent.parent
-    run_dir: Path = args.run_dir or root / "runs" / "munich" / "seed-42"
-    snap_path = root / "data/munich/snapshot.json"
-    rail_path = root / "data/munich/rail.json"
+    try:
+        city = load_city(args.city)
+    except CityError as exc:
+        parser.error(str(exc))
+    run_dir: Path = args.run_dir or city.runs_dir / "seed-42"
+    snap_path = city.snapshot_path
+    rail_path = city.rail_path
     hashes = {
-        "config_hash": _sha256(snapshot.CONFIG_PATH),
+        "config_hash": _sha256(city.config_path),
         "snapshot_hash": _sha256(snap_path),
     }
     champ = latest_champion(run_dir)
@@ -365,7 +371,7 @@ def run_default(argv: Sequence[str] | None = None) -> int:
     for w in warnings:
         print(f"metro compare: warning: {w}", file=sys.stderr)
 
-    config = load_config(snapshot.CONFIG_PATH)
+    config = load_config(city.config_path)
     study = Study.load(snap_path, rail_path, config)
     ev = Evaluator(study, config)
     real = [list(line) for line in study.real_u_lines]
@@ -374,7 +380,7 @@ def run_default(argv: Sequence[str] | None = None) -> int:
     budget = float(budget_cost.total)
     max_lines = len(real)
 
-    report = _matching_report(root / "runs" / "evaluation.json", hashes)
+    report = _matching_report(city.evaluation_report, hashes)
     car = _cached_car(run_dir, hashes)
     for var in BLAS_VARS:
         os.environ[var] = "1"
@@ -401,12 +407,12 @@ def run_default(argv: Sequence[str] | None = None) -> int:
         # Geometry and chance level in this process while the full runs work.
         cxy = study.candidate_xy
         champ_overlap = overlaps(champion, real, cxy)
-        city = city_inputs(study, config)
+        city_in = city_inputs(study, config)
         rng = np.random.default_rng(args.chance_seed)
         samples: dict[str, list[float]] = {k: [] for k in champ_overlap}
         cost_share: list[float] = []
         for _ in range(args.chance):
-            net = random_network(city, rng, budget, max_lines, lambda n: ev.u_cost(n).total)
+            net = random_network(city_in, rng, budget, max_lines, lambda n: ev.u_cost(n).total)
             for k, v in overlaps(net, real, cxy).items():
                 samples[k].append(v)
             cost_share.append(float(ev.u_cost(net).total) / budget)
@@ -418,8 +424,9 @@ def run_default(argv: Sequence[str] | None = None) -> int:
             base_full, fresh_car = base_f.result()
             car = fresh_car if car is None else car
         if report is not None:
-            base_full = {**report["baseline"], "source": "runs/evaluation.json"}
-            real_full = {**report["real"], "source": "runs/evaluation.json"}
+            source = city.evaluation_report.relative_to(city.root).as_posix()
+            base_full = {**report["baseline"], "source": source}
+            real_full = {**report["real"], "source": source}
         else:
             assert real_f is not None
             real_full, _ = real_f.result()
@@ -471,6 +478,7 @@ def run_default(argv: Sequence[str] | None = None) -> int:
         chance_p95=chance["real_stations_matched"]["p95"],
         champion_wins_full=wins_full,
         sensitivity_win_share=win_share,
+        city=city.display_name,
     )
 
     out = {

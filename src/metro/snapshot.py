@@ -1,9 +1,10 @@
-"""Study-area snapshot for Munich: zones, candidates, roads, rail and display layers.
+"""Study-area snapshot for one city: zones, candidates, roads, rail and display layers.
 
-Units. Geometry is built in EPSG:25832 (metres). Files in `data/munich/` store WGS84
-(lon, lat) rounded to 5 decimals. Roads: link length in metres, speed in km/h, capacity in
-vehicles per hour per direction, free-flow time in minutes (`Snapshot.to_network`), BPR b and
-power dimensionless. Rail: track distances in metres. Demand: trips per peak hour.
+Units. Geometry is built in the city's projection (metres; `projection` in
+config/cities/<city>.yaml, recorded as `crs.model` in snapshot.json). Files in `data/<city>/`
+store WGS84 (lon, lat) rounded to 5 decimals. Roads: link length in metres, speed in km/h,
+capacity in vehicles per hour per direction, free-flow time in minutes (`Snapshot.to_network`),
+BPR b and power dimensionless. Rail: track distances in metres. Demand: trips per peak hour.
 
 Outputs (written by `build`):
 - snapshot.json: zones, candidates, candidate edges, road and connector network.
@@ -26,6 +27,7 @@ import tempfile
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -38,13 +40,14 @@ from scipy.spatial import cKDTree
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
-from metro.fetch import Bbox, load_study_area
+from metro.city import DEFAULT_CITY, ROOT, City
+from metro.fetch import Bbox
 from metro.roads import Network
 
-ROOT = Path(__file__).resolve().parents[2]
-RAW_DIR = ROOT / "data" / "raw" / "munich"
-OUT_DIR = ROOT / "data" / "munich"
-CONFIG_PATH = ROOT / "config" / "munich.yaml"
+# Model parameters of the default city. Other cities: `City.config_path`.
+CONFIG_PATH = ROOT / "config" / f"{DEFAULT_CITY}.yaml"
+# Projection of a snapshot document without a `crs` entry (small test fixtures).
+DEFAULT_CRS = "EPSG:25832"
 
 ZONE_RES = 8
 CANDIDATE_RES = 9
@@ -65,10 +68,23 @@ OSM_FILES = (
     "osm_landuse.json",
     "osm_poi.json",
 )
-KONTUR_PREFIX = "kontur_population_DE_"
 
-TO_METRES = Transformer.from_crs("EPSG:4326", "EPSG:25832", always_xy=True)
-TO_WGS = Transformer.from_crs("EPSG:25832", "EPSG:4326", always_xy=True)
+
+@cache
+def _to_metres(crs: str) -> Transformer:
+    return Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+
+
+@cache
+def _to_wgs(crs: str) -> Transformer:
+    return Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+
+
+def snapshot_crs(doc: Mapping[str, Any]) -> str:
+    """The metric projection a snapshot document was built in."""
+    crs = doc.get("crs")
+    return str(crs["model"]) if isinstance(crs, dict) and "model" in crs else DEFAULT_CRS
+
 
 Point2 = tuple[float, float]
 
@@ -88,26 +104,33 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify_sources(raw_dir: Path, manifest_path: Path) -> dict[str, Path]:
-    """Check every raw file against the manifest checksum. Returns name -> path."""
+def verify_sources(
+    raw_dir: Path, manifest_path: Path, kontur_prefix: str, population_dir: Path | None = None
+) -> dict[str, Path]:
+    """Check every raw file against the manifest checksum. Returns name -> path.
+
+    OSM files are in `raw_dir`, the Kontur file in `population_dir` (default `raw_dir`).
+    """
     try:
         manifest: Any = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise SnapshotError(f"manifest.json: cannot read: {exc}") from exc
     records = {f["name"]: f["sha256"] for f in manifest["files"]}
     names = list(OSM_FILES)
-    names += [n for n in records if n.startswith(KONTUR_PREFIX) and n.endswith(".gpkg.gz")]
+    kontur = [n for n in records if n.startswith(kontur_prefix) and n.endswith(".gpkg.gz")]
+    names += kontur
     paths: dict[str, Path] = {}
     for name in names:
         if name not in records:
             raise SnapshotError(f"{name}: not listed in manifest.json")
-        path = raw_dir / name
+        folder = (population_dir or raw_dir) if name in kontur else raw_dir
+        path = folder / name
         if not path.is_file():
-            raise SnapshotError(f"{name}: missing from {raw_dir}")
+            raise SnapshotError(f"{name}: missing from {folder}")
         if sha256_of(path) != records[name]:
             raise SnapshotError(f"{name}: checksum does not match manifest.json")
         paths[name] = path
-    if not any(n.startswith(KONTUR_PREFIX) for n in paths):
+    if not kontur:
         raise SnapshotError("kontur population file: not listed in manifest.json")
     return paths
 
@@ -189,21 +212,21 @@ def require_nonempty(source: str, count: int) -> None:
         raise SnapshotError(f"{source}: layer is empty")
 
 
-def metres(points: Sequence[Point2]) -> list[Point2]:
-    """Convert (lon, lat) pairs to EPSG:25832 metres."""
+def metres(points: Sequence[Point2], crs: str = DEFAULT_CRS) -> list[Point2]:
+    """Convert (lon, lat) pairs to metres in the projection `crs`."""
     if not points:
         return []
     arr = np.asarray(points, dtype=np.float64)
-    xs, ys = TO_METRES.transform(arr[:, 0], arr[:, 1])
+    xs, ys = _to_metres(crs).transform(arr[:, 0], arr[:, 1])
     return [(float(x), float(y)) for x, y in zip(xs, ys, strict=True)]
 
 
-def wgs(points: Sequence[Point2]) -> list[list[float]]:
-    """Convert EPSG:25832 metres to rounded [lon, lat] lists."""
+def wgs(points: Sequence[Point2], crs: str = DEFAULT_CRS) -> list[list[float]]:
+    """Convert metres in the projection `crs` to rounded [lon, lat] lists."""
     if not points:
         return []
     arr = np.asarray(points, dtype=np.float64)
-    lons, lats = TO_WGS.transform(arr[:, 0], arr[:, 1])
+    lons, lats = _to_wgs(crs).transform(arr[:, 0], arr[:, 1])
     return [
         [round(float(lo), COORD_DECIMALS), round(float(la), COORD_DECIMALS)]
         for lo, la in zip(lons, lats, strict=True)
@@ -237,17 +260,17 @@ def cells_in_box(box: Bbox, res: int) -> list[str]:
     return sorted(inside)
 
 
-def cell_polygon(cell: str) -> Polygon:
-    """H3 cell boundary as a polygon in EPSG:25832 metres."""
+def cell_polygon(cell: str, crs: str = DEFAULT_CRS) -> Polygon:
+    """H3 cell boundary as a polygon in metres."""
     boundary = h3.cell_to_boundary(cell)
-    pts = metres([(lng, lat) for lat, lng in boundary])
+    pts = metres([(lng, lat) for lat, lng in boundary], crs)
     return Polygon(pts)
 
 
-def cell_centre(cell: str) -> tuple[float, float, float, float]:
+def cell_centre(cell: str, crs: str = DEFAULT_CRS) -> tuple[float, float, float, float]:
     """Return lon, lat, x, y of a cell centre."""
     lat, lon = h3.cell_to_latlng(cell)
-    x, y = metres([(lon, lat)])[0]
+    x, y = metres([(lon, lat)], crs)[0]
     return lon, lat, x, y
 
 
@@ -373,16 +396,18 @@ def assemble_rings(segments: list[list[int]]) -> list[list[int]]:
     return rings
 
 
-def _ring_polygon(osm: Osm, node_ids: list[int], source: str) -> Polygon:
+def _ring_polygon(osm: Osm, node_ids: list[int], source: str, crs: str) -> Polygon:
     try:
         pts = [osm.coords[n] for n in node_ids]
     except KeyError as exc:
         raise SnapshotError(f"{source}: node {exc.args[0]} missing") from exc
-    poly = Polygon(metres(pts))
+    poly = Polygon(metres(pts, crs))
     return poly if poly.is_valid else poly.buffer(0)
 
 
-def polygons_with(osm: Osm, match: Mapping[str, Iterable[str]]) -> list[Polygon]:
+def polygons_with(
+    osm: Osm, match: Mapping[str, Iterable[str]], crs: str = DEFAULT_CRS
+) -> list[Polygon]:
     """Closed ways and multipolygon relations whose tags match. Values per key are allowed."""
 
     def ok(tags: Mapping[str, str]) -> bool:
@@ -392,7 +417,7 @@ def polygons_with(osm: Osm, match: Mapping[str, Iterable[str]]) -> list[Polygon]
     for wid in sorted(osm.ways):
         nodes, tags = osm.ways[wid]
         if ok(tags) and len(nodes) > 3 and nodes[0] == nodes[-1]:
-            polys.append(_ring_polygon(osm, nodes, osm.name))
+            polys.append(_ring_polygon(osm, nodes, osm.name, crs))
     for rel in sorted(osm.relations, key=lambda r: int(r["id"])):
         tags = dict(rel.get("tags", {}))
         if not ok(tags) or tags.get("type") != "multipolygon":
@@ -404,8 +429,8 @@ def polygons_with(osm: Osm, match: Mapping[str, Iterable[str]]) -> list[Polygon]
                 continue
             nodes = osm.ways[int(m["ref"])][0]
             (inner if m.get("role") == "inner" else outer).append(nodes)
-        shells = [_ring_polygon(osm, r, osm.name) for r in assemble_rings(outer)]
-        holes = [_ring_polygon(osm, r, osm.name) for r in assemble_rings(inner)]
+        shells = [_ring_polygon(osm, r, osm.name, crs) for r in assemble_rings(outer)]
+        holes = [_ring_polygon(osm, r, osm.name, crs) for r in assemble_rings(inner)]
         for shell in shells:
             for hole in holes:
                 shell = shell.difference(hole)
@@ -416,7 +441,9 @@ def polygons_with(osm: Osm, match: Mapping[str, Iterable[str]]) -> list[Polygon]
 # ---------------------------------------------------------------- candidates and zones
 
 
-def build_candidates(box: Bbox, water: Sequence[Polygon]) -> tuple[list[str], dict[str, float]]:
+def build_candidates(
+    box: Bbox, water: Sequence[Polygon], crs: str = DEFAULT_CRS
+) -> tuple[list[str], dict[str, float]]:
     """Resolution-9 cells whose centre is in the box and whose water share is at most 50%.
 
     Returns the kept cells, and the water share of every cell that was tested.
@@ -427,7 +454,7 @@ def build_candidates(box: Bbox, water: Sequence[Polygon]) -> tuple[list[str], di
     for cell in cells_in_box(box, CANDIDATE_RES):
         share = 0.0
         if tree is not None:
-            poly = cell_polygon(cell)
+            poly = cell_polygon(cell, crs)
             for idx in tree.query(poly):
                 share += poly.intersection(water[int(idx)]).area
             share = min(1.0, share / poly.area)
@@ -765,13 +792,13 @@ def _polyline_distance(p: Point2, pts: Sequence[Point2]) -> float:
 
 
 def _skips_station(
-    edge: RailEdge, line_stations: Sequence[int], stations: Mapping[int, RailStation]
+    edge: RailEdge, line_stations: Sequence[int], stations: Mapping[int, RailStation], crs: str
 ) -> bool:
     """True when the track path of `edge` runs within SKIP_STATION_M of another station of the line.
 
     Such an edge comes from a variant that lacks that stop, while other variants serve it.
     """
-    path = metres(edge.path)
+    path = metres(edge.path, crs)
     return any(
         c not in (edge.a, edge.b)
         and _polyline_distance((stations[c].x, stations[c].y), path) <= SKIP_STATION_M
@@ -856,6 +883,7 @@ def build_rail(
     stop_names: Osm | None,
     box: Bbox,
     aliases: Sequence[StationAlias] = (),
+    crs: str = DEFAULT_CRS,
 ) -> RailNetwork:
     """Build U-Bahn and S-Bahn lines from route relations.
 
@@ -875,7 +903,7 @@ def build_rail(
     if stop_names is not None:
         coords.update({k: v for k, v in stop_names.coords.items() if k not in coords})
     ids = sorted(coords)
-    for nid, pt in zip(ids, metres([coords[i] for i in ids]), strict=True):
+    for nid, pt in zip(ids, metres([coords[i] for i in ids], crs), strict=True):
         xy[nid] = pt
 
     named: list[tuple[Point2, str]] = []
@@ -1015,7 +1043,7 @@ def build_rail(
     skipped = 0
     for line in lines:
         line.stations = sorted(line.stations)
-        kept = [e for e in line.edges if not _skips_station(e, line.stations, stations)]
+        kept = [e for e in line.edges if not _skips_station(e, line.stations, stations, crs)]
         skipped += len(line.edges) - len(kept)
         line.edges = kept
     return RailNetwork(stations, lines, fallback_edges, attached, unnamed, dropped, skipped)
@@ -1066,6 +1094,7 @@ class Snapshot:
     water: list[Polygon]
     b: float
     power: float
+    crs: str = DEFAULT_CRS  # projection of node_xy, water and link coords
 
     def to_network(self) -> Network:
         """The road network as `metro.roads.Network`: metres, minutes, vehicles per hour."""
@@ -1097,11 +1126,15 @@ def _largest_scc_share(n: int, links: Sequence[Link]) -> float:
 
 
 def build_snapshot(
-    raw_dir: Path, config: Mapping[str, Any], manifest_path: Path, box: Bbox
+    city: City, config: Mapping[str, Any]
 ) -> tuple[Snapshot, RailNetwork, dict[int, tuple[int, float]], dict[str, Any]]:
     """Read the raw sources and assemble the snapshot. Raises SnapshotError on bad input."""
-    paths = verify_sources(raw_dir, manifest_path)
-    kontur_name = next(n for n in paths if n.startswith(KONTUR_PREFIX))
+    box = city.study_area
+    crs = city.projection
+    paths = verify_sources(
+        city.raw_dir, city.manifest_path, city.kontur_prefix, city.population_dir
+    )
+    kontur_name = next(n for n in paths if n.startswith(city.kontur_prefix))
     trips = param(config, "trips_per_resident_peak_hour")
     weights: Mapping[str, float] = {
         k: float(v) for k, v in config["attraction_weights"].items() if k != "status"
@@ -1121,13 +1154,13 @@ def build_snapshot(
     require_nonempty("osm_landuse.json", len(landuse.ways) + len(landuse.relations))
     require_nonempty("osm_poi.json", len(poi.coords) + len(poi.ways))
 
-    water = polygons_with(landuse, {"natural": {"water"}, "waterway": {"riverbank"}})
+    water = polygons_with(landuse, {"natural": {"water"}, "waterway": {"riverbank"}}, crs)
     require_nonempty("water (osm_landuse.json)", len(water))
-    land = polygons_with(landuse, {"landuse": {"commercial", "retail", "industrial"}})
+    land = polygons_with(landuse, {"landuse": {"commercial", "retail", "industrial"}}, crs)
     require_nonempty("commercial/retail/industrial (osm_landuse.json)", len(land))
     land_tree = STRtree(land)
 
-    cand_cells, shares = build_candidates(box, water)
+    cand_cells, shares = build_candidates(box, water, crs)
     require_nonempty("candidates", len(cand_cells))
 
     # Zone population: Kontur hexagons are assigned by centroid to resolution-8 cells.
@@ -1142,7 +1175,7 @@ def build_snapshot(
             raw_attr[h3.latlng_to_cell(lat, lon, ZONE_RES)] += weights[cat]
     land_weight = weights["landuse_per_ha"]
     for cell in cells_in_box(box, ZONE_RES):
-        poly = cell_polygon(cell)
+        poly = cell_polygon(cell, crs)
         area = sum(poly.intersection(land[int(i)]).area for i in land_tree.query(poly))
         if area > 0:
             raw_attr[cell] += area / 1e4 * land_weight
@@ -1160,7 +1193,7 @@ def build_snapshot(
     attraction = normalise_attraction({c: raw_attr.get(c, 0.0) for c in zone_cells}, productions)
 
     # Roads.
-    road_xy_map = dict(zip(roads.coords, metres(list(roads.coords.values())), strict=True))
+    road_xy_map = dict(zip(roads.coords, metres(list(roads.coords.values()), crs), strict=True))
     segs = road_segments(roads, classes, road_xy_map)
     require_nonempty("roads (after class filter)", len(segs))
     road_ids, road_links = road_links_and_nodes(segs)
@@ -1171,7 +1204,7 @@ def build_snapshot(
     zones: list[Zone] = []
     zone_xy: list[Point2] = []
     for z, cell in enumerate(zone_cells):
-        lon, lat, x, y = cell_centre(cell)
+        lon, lat, x, y = cell_centre(cell, crs)
         zone_xy.append((x, y))
         zones.append(Zone(z, cell, lon, lat, x, y, zone_pop[cell], attraction[cell]))
     connector = classes["connector"]
@@ -1180,19 +1213,19 @@ def build_snapshot(
 
     candidates: list[Candidate] = []
     for i, c in enumerate(cand_cells):
-        lon, lat, x, y = cell_centre(c)
+        lon, lat, x, y = cell_centre(c, crs)
         candidates.append(Candidate(i, c, lon, lat, x, y, shares[c]))
     cand_xy = [(c.x, c.y) for c in candidates]
     cedges = candidate_edges(cand_cells)
 
     # Rail.
-    u_refs = [f"U{i}" for i in range(1, 9)]
-    s_refs = [f"S{i}" for i in range(1, 9)] + ["S20"]
+    (u_system, u_refs), (s_system, s_refs) = city.rail_sources()
     rail = build_rail(
-        [("U", subway, u_refs), ("S", sbahn, s_refs)],
+        [(u_system, subway, u_refs), (s_system, sbahn, s_refs)],
         stops,
         box,
         station_aliases(config),
+        crs,
     )
     u_stations = sorted({s for line in rail.lines if line.system == "U" for s in line.stations})
     require_nonempty("U-Bahn stations", len(u_stations))
@@ -1214,6 +1247,7 @@ def build_snapshot(
         water=water,
         b=param(config, "bpr_b"),
         power=param(config, "bpr_power"),
+        crs=crs,
     )
     stats: dict[str, Any] = {
         "population_total": round(sum(z.population for z in zones), 1),
@@ -1241,14 +1275,14 @@ def build_snapshot(
     return snap, rail, snapping, stats
 
 
-def _polygon_geojson(geom: Any) -> list[dict[str, Any]]:
+def _polygon_geojson(geom: Any, crs: str) -> list[dict[str, Any]]:
     parts = list(geom.geoms) if hasattr(geom, "geoms") else [geom]
     out: list[dict[str, Any]] = []
     for part in parts:
         if part.is_empty or part.geom_type != "Polygon":
             continue
-        rings = [wgs(list(part.exterior.coords))]
-        rings += [wgs(list(hole.coords)) for hole in part.interiors]
+        rings = [wgs(list(part.exterior.coords), crs)]
+        rings += [wgs(list(hole.coords), crs) for hole in part.interiors]
         out.append({"type": "Polygon", "coordinates": rings})
     return out
 
@@ -1265,12 +1299,12 @@ def snapshot_document(snap: Snapshot) -> dict[str, Any]:
             lk.lanes,
             lk.road_class,
             round(lk.capacity_vph, 1),
-            wgs(lk.coords),
+            wgs(lk.coords, snap.crs),
         ]
         for lk in snap.links
     ]
     return {
-        "crs": {"model": "EPSG:25832", "export": "EPSG:4326"},
+        "crs": {"model": snap.crs, "export": "EPSG:4326"},
         "zones": [
             {
                 "id": z.id,
@@ -1352,7 +1386,7 @@ def layers_document(snap: Snapshot, rail: RailNetwork) -> dict[str, Any]:
     features: list[dict[str, Any]] = []
     for poly in snap.water:
         simple = poly.simplify(SIMPLIFY_M)
-        for geometry in _polygon_geojson(simple):
+        for geometry in _polygon_geojson(simple, snap.crs):
             features.append(
                 {"type": "Feature", "properties": {"layer": "water"}, "geometry": geometry}
             )
@@ -1362,7 +1396,7 @@ def layers_document(snap: Snapshot, rail: RailNetwork) -> dict[str, Any]:
                 {
                     "type": "Feature",
                     "properties": {"layer": "major_road", "road_class": lk.road_class},
-                    "geometry": {"type": "LineString", "coordinates": wgs(lk.coords)},
+                    "geometry": {"type": "LineString", "coordinates": wgs(lk.coords, snap.crs)},
                 }
             )
     for z in snap.zones:
@@ -1440,15 +1474,12 @@ def write_outputs(
     return sizes
 
 
-def run_default() -> int:
-    """`metro build`: read data/raw/munich and write data/munich. Returns an exit code."""
+def run_default(city: City) -> int:
+    """`metro build`: read data/raw/<city> and write data/<city>. Returns an exit code."""
     try:
-        config = load_config(CONFIG_PATH)
-        box = load_study_area(CONFIG_PATH)
-        snap, rail, snapping, stats = build_snapshot(
-            RAW_DIR, config, OUT_DIR / "manifest.json", box
-        )
-        sizes = write_outputs(OUT_DIR, snap, rail, snapping)
+        config = load_config(city.config_path)
+        snap, rail, snapping, stats = build_snapshot(city, config)
+        sizes = write_outputs(city.data_dir, snap, rail, snapping)
     except SnapshotError as exc:
         print(f"metro build: {exc}", file=sys.stderr)
         return 1

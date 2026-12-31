@@ -139,7 +139,9 @@ def write(fx: Fixture, tmp_path: Path) -> Inputs:
     """Write the fixture files into tmp_path and return their paths."""
     config = tmp_path / "config.yaml"
     config.write_text(
-        "study_area:\n  south: 48.06\n  west: 11.36\n  north: 48.25\n  east: 11.73\n",
+        "study_area:\n  south: 48.06\n  west: 11.36\n  north: 48.25\n  east: 11.73\n"
+        "projection: EPSG:25832\n"
+        "population:\n  min: 1200000\n  max: 2500000\n",
         encoding="utf-8",
     )
     paths = Inputs(

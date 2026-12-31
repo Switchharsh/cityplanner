@@ -9,14 +9,14 @@ Five files go to the output folder, each matching its JSON Schema in `web/schema
   and per-station population within 750 m (residents of zones whose centroid is within 750 m).
 - `timeline.json`: at most 60 champions, evenly thinned, first and last always kept.
 - `city.geojson`: simplified water and main roads (motorway, trunk, primary) from
-  `data/munich/layers.geojson`. The snapshot has no park layer; `missing_layers` says so.
+  `data/<city>/layers.geojson`. The snapshot has no park layer; `missing_layers` says so.
 - `traffic.json`: volume/capacity per road segment for each network.
 
 Congestion needs link flows, which only a full evaluation gives and no result file stores. The
 export runs the full evaluations it lacks in parallel processes and caches the flows and
 summaries in `run_dir/full_results.npz`, keyed per network by the config and snapshot hashes and
 the network's lines, so a later export only evaluates a new champion. All per-network metrics come
-from these full evaluations. Figures in comparison.json and runs/evaluation.json are checked
+from these full evaluations. Figures in comparison.json and the evaluation report are checked
 against them, and a difference is reported in `notes`.
 
 `validate_dir` checks every file against its schema, sizes (each file and the first view, which is
@@ -48,11 +48,11 @@ from shapely.geometry import LineString, MultiLineString, Polygon, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge
 
-from metro import snapshot
-from metro.evaluate import Evaluator, FloatArray, Study, _running_order
+from metro.city import DEFAULT_CITY, City, CityError, add_city_argument, load_city
+from metro.evaluate import Evaluator, FloatArray, Study, _running_orders
 from metro.evolve import CHAMPION_DIR, HISTORY_FILE, STATE_FILE
 from metro.roads import CONNECTOR_CLASS
-from metro.snapshot import load_config, metres
+from metro.snapshot import DEFAULT_CRS, load_config, metres, snapshot_crs
 
 SCHEMA_VERSION = 1
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,7 +72,7 @@ MAX_HISTORY_POINTS = 500
 MAX_LINES = 8
 STATION_RADIUS_M = 750
 CONGESTED_ABOVE = 1
-SIMPLIFY_DEG = 5e-5  # about 4 to 5 m in Munich
+SIMPLIFY_DEG = 5e-5  # about 4 to 5 m at German latitudes
 MIN_WATER_DEG2 = 1e-7  # about 750 m^2; smaller ponds are dropped
 ROAD_CLASSES: tuple[str, ...] = ("motorway", "trunk", "primary")
 FULL_RESULTS = "full_results.npz"
@@ -110,6 +110,7 @@ class ExportInputs:
     cost: Callable[[Lines], float]  # U-Bahn build cost
     config_hash: str
     snapshot_hash: str
+    city: str = DEFAULT_CITY  # city name, as in config/cities/<city>.yaml
 
 
 # ---------------------------------------------------------------------------
@@ -164,11 +165,12 @@ def population_within(
     zone_xy: FloatArray,
     zone_pop: FloatArray,
     radius_m: float = STATION_RADIUS_M,
+    crs: str = DEFAULT_CRS,
 ) -> list[int]:
     """Residents of zones whose centroid is within radius_m of each point, rounded."""
     if not points_lonlat:
         return []
-    xy = np.asarray(metres([(float(p[0]), float(p[1])) for p in points_lonlat]))
+    xy = np.asarray(metres([(float(p[0]), float(p[1])) for p in points_lonlat], crs))
     out: list[int] = []
     for i in range(0, xy.shape[0], 1024):
         d = xy[i : i + 1024, None, :] - zone_xy[None, :, :]
@@ -276,14 +278,14 @@ def _full_job(
     return summary, np.asarray(result.link_flows, dtype=np.float64)
 
 
-def process_runner(root: Path, config: Mapping[str, Any], workers: int) -> FullRunner:
+def process_runner(city: City, config: Mapping[str, Any], workers: int) -> FullRunner:
     """Full evaluations in spawned processes with one BLAS thread each."""
 
     def run(nets: Mapping[str, list[list[int]]]) -> dict[str, FullResult]:
         for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
             os.environ[var] = "1"
-        snap = str(root / "data/munich/snapshot.json")
-        rail = str(root / "data/munich/rail.json")
+        snap = str(city.snapshot_path)
+        rail = str(city.rail_path)
         with ProcessPoolExecutor(
             max_workers=max(1, min(workers, len(nets))), mp_context=get_context("spawn")
         ) as pool:
@@ -333,11 +335,14 @@ def _metrics(
 class _Pop:
     def __init__(self, inputs: ExportInputs) -> None:
         zones = inputs.snapshot["zones"]
-        self.xy = np.asarray(metres([(float(z["lon"]), float(z["lat"])) for z in zones]))
+        self.crs = snapshot_crs(inputs.snapshot)
+        self.xy = np.asarray(metres([(float(z["lon"]), float(z["lat"])) for z in zones], self.crs))
         self.pop = np.asarray([float(z["population"]) for z in zones], dtype=np.float64)
 
     def __call__(self, points: Sequence[Sequence[float]]) -> list[int]:
-        return population_within(points, self.xy.reshape(-1, 2), self.pop)
+        return population_within(
+            points, self.xy.reshape(-1, 2), self.pop, STATION_RADIUS_M, self.crs
+        )
 
 
 def _candidates(inputs: ExportInputs) -> dict[int, list[float]]:
@@ -386,12 +391,19 @@ def evolved_network(
 
 
 def rail_network(
-    rail: JSON, system: str, pop: Callable[[Sequence[Sequence[float]]], Any]
+    rail: JSON,
+    system: str,
+    pop: Callable[[Sequence[Sequence[float]]], Any],
+    crs: str = DEFAULT_CRS,
 ) -> tuple[list[JSON], list[JSON]]:
     """Lines (running order, edge geometry) and stations of one system of rail.json."""
     st = {int(s["id"]): s for s in rail["stations"]}
     xy = dict(
-        zip(st, metres([(float(s["lon"]), float(s["lat"])) for s in st.values()]), strict=True)
+        zip(
+            st,
+            metres([(float(s["lon"]), float(s["lat"])) for s in st.values()], crs),
+            strict=True,
+        )
     )
     lines = sorted(
         (x for x in rail["lines"] if x["system"] == system), key=lambda x: _natural(str(x["ref"]))
@@ -401,9 +413,11 @@ def rail_network(
     served: dict[int, list[int]] = {}
     out_lines: list[JSON] = []
     for i, line in enumerate(lines):
-        ids, _ = _running_order(
-            str(line["ref"]), [int(s) for s in line["stations"]], xy, line["edges"]
+        services = _running_orders(
+            str(line["ref"]), [int(s) for s in line["stations"]], xy, line["edges"], crs
         )
+        # A branched or ring line lists each station once, in the order of its services.
+        ids = list(dict.fromkeys(sid for order, _ in services for sid in order))
         idx: list[int] = []
         for sid in ids:
             if sid not in pos:
@@ -655,6 +669,7 @@ def build_files(
     runner: FullRunner,
     *,
     evaluation_report: JSON | None = None,
+    evaluation_label: str = "runs/evaluation.json",
     generated_at: str | None = None,
 ) -> tuple[dict[str, JSON], list[str]]:
     """The five documents, and the names of networks evaluated now. Raises ExportError."""
@@ -701,7 +716,7 @@ def build_files(
         _check_against("comparison.json", comp.get("full", {}), full, notes)
     if evaluation_report is not None:
         _check_against(
-            "runs/evaluation.json",
+            evaluation_label,
             {k: evaluation_report.get(k) for k in ("baseline", "real")},
             full,
             notes,
@@ -711,8 +726,8 @@ def build_files(
     pop = _Pop(inputs)
     cand = _candidates(inputs)
     budget = inputs.cost(inputs.real_lines)
-    s_lines, s_stations = rail_network(inputs.rail, "S", pop)
-    u_lines, u_stations = rail_network(inputs.rail, "U", pop)
+    s_lines, s_stations = rail_network(inputs.rail, "S", pop, pop.crs)
+    u_lines, u_stations = rail_network(inputs.rail, "U", pop, pop.crs)
     c_lines, c_stations = evolved_network(champ_lines, cand, pop)
     networks = {
         "schema_version": SCHEMA_VERSION,
@@ -763,7 +778,7 @@ def build_files(
         "schema_version": SCHEMA_VERSION,
         "sample": False,
         "generated_at": generated_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "city": "munich",
+        "city": inputs.city,
         "run": {
             "id": _run_id(run_dir),
             "seed": int(state["seed"]),
@@ -882,50 +897,59 @@ def _cross_checks(docs: Mapping[str, Any]) -> list[str]:
 # command
 
 
-def load_inputs(root: Path) -> tuple[ExportInputs, dict[str, Any]]:
+def load_inputs(city: City) -> tuple[ExportInputs, dict[str, Any]]:
     """Inputs from the data files, and the config."""
-    config = load_config(snapshot.CONFIG_PATH)
-    snap_path = root / "data/munich/snapshot.json"
-    rail_path = root / "data/munich/rail.json"
+    config = load_config(city.config_path)
+    snap_path = city.snapshot_path
+    rail_path = city.rail_path
     study = Study.load(snap_path, rail_path, config)
     ev = Evaluator(study, config)
     inputs = ExportInputs(
         snapshot=_read_json(snap_path),
         rail=_read_json(rail_path),
-        layers=_read_json(root / "data/munich/layers.geojson"),
+        layers=_read_json(city.layers_path),
         real_lines=[list(line) for line in study.real_u_lines],
         cost=lambda lines: float(ev.u_cost(lines).total),
-        config_hash=_sha256(snapshot.CONFIG_PATH),
+        config_hash=_sha256(city.config_path),
         snapshot_hash=_sha256(snap_path),
+        city=city.name,
     )
     return inputs, config
 
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="metro export", description="Write the website data.")
-    p.add_argument("--run-dir", type=Path, default=None, help="default runs/munich/seed-42")
-    p.add_argument("--out", type=Path, default=None, help="default web/public/data")
+    add_city_argument(p)
+    p.add_argument("--run-dir", type=Path, default=None, help="default runs/<city>/seed-42")
+    p.add_argument(
+        "--out", type=Path, default=None, help="default paths.web_data of the city config"
+    )
     p.add_argument("--workers", type=int, default=len(NETWORKS))
     return p
 
 
 def run_default(argv: Sequence[str] | None = None) -> int:
     """`metro export`. Returns 0, or 1 when the run cannot be exported or validation fails."""
-    args = _parser().parse_args(list(argv) if argv is not None else None)
+    parser = _parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
     t0 = time.perf_counter()
-    root = snapshot.CONFIG_PATH.parent.parent
-    run_dir: Path = args.run_dir or root / "runs" / "munich" / "seed-42"
-    out_dir: Path = args.out or root / "web" / "public" / "data"
-    inputs, config = load_inputs(root)
-    report_path = root / "runs" / "evaluation.json"
+    try:
+        city = load_city(args.city)
+    except CityError as exc:
+        parser.error(str(exc))
+    run_dir: Path = args.run_dir or city.runs_dir / "seed-42"
+    out_dir: Path = args.out or city.web_data
+    inputs, config = load_inputs(city)
+    report_path = city.evaluation_report
     report = _read_json(report_path) if report_path.exists() else None
     loaded = time.perf_counter()
     try:
         docs, evaluated = build_files(
             run_dir,
             inputs,
-            process_runner(root, config, args.workers),
+            process_runner(city, config, args.workers),
             evaluation_report=report,
+            evaluation_label=report_path.relative_to(city.root).as_posix(),
         )
     except ExportError as exc:
         print(f"metro export: {exc}", file=sys.stderr)

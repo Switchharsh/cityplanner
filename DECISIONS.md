@@ -188,6 +188,22 @@ Numbered D1, D2, ... Numbers are never reused.
 - `evolve.yml` validates inputs with `metro validate` and results with `metro export`; if export fails nothing is committed. Scheduled runs need `gate.py ready 2`; manual runs with `commit: false` upload an artifact instead.
 - `baseline_car.npy` (7.1 MB) is committed with the run folder so later runs skip the baseline.
 
+## D32. Website (tasks 12 and 15)
+
+- The website team's version in `../metro-web` was not available, so `scripts/import_web.py` was not used. The owner asked for the site to be built here.
+- Data shape checks are hand-written in `web/src/validate.ts`, with no new runtime dependency; full JSON Schema validation stays in Python. maplibre-gl is the only runtime dependency (design stack); @playwright/test and @types/node are dev dependencies.
+- The MapLibre style has no glyphs, sprites or tiles; labels are HTML. The timeline steps through frames, using networks.json for the champion frame and straight segments between stops for older frames.
+- Playwright runs at 360x740 and 1280x800 (design section 11 names 390x844 and 1440x900; both pairs cover phone and desktop).
+
+## D33. More cities (task 17)
+
+- City keys live in `config/cities/<city>.yaml` (study area, projection, population range, Kontur source, rail filters, paths). Model parameters stay in `config/<city>.yaml`. `config/munich.yaml` is byte-identical, so the active Munich run still resumes.
+- Munich is unchanged: the generated Overpass queries and Kontur URL equal `data/munich/manifest.json` (tests), fast fitness with frozen free-flow car times is bitwise identical before and after, and `metro validate` output is byte-identical.
+- Study areas cover each city and hold every U-Bahn station with at least 2 km margin: Berlin 52.34/13.09/52.68/13.76 (EPSG:25833), Hamburg 53.39/9.73/53.74/10.33 (EPSG:25832). Population ranges: Berlin 3.0-5.0 M, Hamburg 1.5-3.0 M.
+- `car_peak_time_factor` from TomTom 2025 morning rush: Berlin 30/19 = 1.58, Hamburg 30/20.3 = 1.48. All other Berlin and Hamburg parameters, including S-Bahn headway, are Munich's values, marked assumption.
+- Rings close on their first station; a branched line becomes one service per branch over the shared trunk, each with the line's headway. This overstates trunk frequency. Berlin aliases for differently named stops are in `config/berlin.yaml`.
+- Known data gap: the OSM U6 relations in Berlin list only 24 stops; Kurt-Schumacher-Platz to Alt-Tegel is missing.
+
 ## Later
 
 - Nothing recorded yet.

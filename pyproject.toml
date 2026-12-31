@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "metro"
 version = "0.1.0"
 description = "Metro Evolver: evolve a metro network for a city and compare it with the real one."
-readme = "PROGRESS.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "h3>=4.5.1",

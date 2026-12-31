@@ -1,0 +1,37 @@
+# City settings for Berlin (requirement 11). Model parameters are in config/berlin.yaml.
+display_name: Berlin
+
+# Study area: a lat/lon box around the city of Berlin (the Land, about 52.34 to 52.68 N and
+# 13.09 to 13.76 E). It holds every U-Bahn station (Rudow 52.416 N, Wittenau 52.596 N,
+# Rathaus Spandau 13.200 E, Hönow 13.633 E) with more than the 2 km margin. S-Bahn branches
+# into Brandenburg are cut at the box edge.
+study_area:
+  south: 52.34
+  west: 13.09
+  north: 52.68
+  east: 13.76
+
+# Metric projection for all geometry: ETRS89 / UTM zone 33N (Berlin lies at 13.4 E).
+projection: EPSG:25833
+
+# Residents in the study area accepted by `metro validate`. Berlin has about 3.9 million
+# residents (Amt für Statistik Berlin-Brandenburg, 2024); the box adds a few Brandenburg
+# suburbs and the grid differs from the register.
+population:
+  min: 3000000
+  max: 5000000
+
+kontur:
+  hdx_package: kontur-population-germany
+  file_prefix: kontur_population_DE_
+
+# OSM rail: U-Bahn operated by BVG, S-Bahn by S-Bahn Berlin GmbH (DB). S-Bahn refs are the
+# lines with route relations in OSM at fetch time (S15 present, no S45 relation).
+osm:
+  stop_networks: "Verkehrsverbund Berlin-Brandenburg|VBB|S-Bahn|U-Bahn"
+  subway:
+    relations: 'relation["route"="subway"]'
+    refs: [U1, U2, U3, U4, U5, U6, U7, U8, U9]
+  sbahn:
+    relations: 'relation["route"~"^(train|light_rail)$"]["ref"~"^S[0-9]+$"]'
+    refs: [S1, S15, S2, S25, S26, S3, S41, S42, S46, S47, S5, S7, S75, S8, S85, S9]
