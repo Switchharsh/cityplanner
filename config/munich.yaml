@@ -71,6 +71,9 @@ parameters:
   min_station_spacing_m:
     value: 500
     status: assumption
+  interchange_radius_m:
+    value: 300
+    status: assumption
   bpr_b:
     value: 0.15
     status: assumption

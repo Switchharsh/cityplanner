@@ -61,3 +61,22 @@ def perceived_time(
     # best is the row minimum, so total >= 1 wherever a mode is available.
     w = best - log_total / theta
     return np.asarray(np.where(has, w, np.inf), dtype=np.float64)
+
+
+def shares_and_perceived_time(
+    times: Mapping[str, FloatArray], constants: Mapping[str, float], *, theta: float
+) -> tuple[dict[str, FloatArray], FloatArray]:
+    """Shares and perceived time together, from one pass over the mode weights.
+
+    Gives the same values as `shares` and `perceived_time` called separately.
+    """
+    weights, best, total = _utility_weights(times, constants, theta)
+    has = total > 0
+    chosen: dict[str, FloatArray] = {}
+    for mode, w in weights.items():
+        share = np.zeros_like(total)
+        np.divide(w, total, out=share, where=has)
+        chosen[mode] = share
+    log_total = np.log(np.where(has, total, 1.0))
+    w_min = np.asarray(np.where(has, best - log_total / theta, np.inf), dtype=np.float64)
+    return chosen, w_min

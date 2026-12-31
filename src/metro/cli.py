@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from metro import fetch, snapshot, validate
+from metro import evaluate, fetch, snapshot, validate
 
 COMMANDS: tuple[str, ...] = (
     "fetch",
@@ -39,5 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         return snapshot.run_default()
     if args.command == "validate":
         return validate.run_default()
+    if args.command == "evaluate":
+        return evaluate.run_default()
     print(f"metro {args.command}: not implemented", file=sys.stderr)
     return 2

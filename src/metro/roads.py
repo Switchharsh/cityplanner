@@ -170,13 +170,18 @@ class _Router:
         self.pair_tail = self.pair_keys // self.n
         self.pair_head = self.pair_keys % self.n
 
-    def load(self, times: FloatArray) -> FloatArray:
-        """Return the all-or-nothing link flows at these link times, for the current demand."""
+    def _graph(self, times: FloatArray) -> tuple[csr_matrix, IntArray]:
+        """Routing graph at these link times, and the cheapest link of each (tail, head) pair."""
         order = np.lexsort((times, self.pair_of_link))
         first = np.searchsorted(self.pair_of_link[order], np.arange(len(self.pair_keys)))
         cheapest = order[first]
         weights = np.maximum(times[cheapest], _MIN_TIME)
         graph = csr_matrix((weights, (self.pair_tail, self.pair_head)), shape=(self.n, self.n))
+        return graph, cheapest
+
+    def load(self, times: FloatArray) -> FloatArray:
+        """Return the all-or-nothing link flows at these link times, for the current demand."""
+        graph, cheapest = self._graph(times)
         dist, pred = dijkstra(graph, directed=True, indices=self.roots, return_predecessors=True)
         rows = self.root_of_demand
         if not np.all(np.isfinite(dist[rows, self.demand_dest])):
@@ -254,6 +259,28 @@ def _line_search(network: Network, x: FloatArray, direction: FloatArray) -> Floa
         else:
             hi = mid
     return x + 0.5 * (lo + hi) * direction
+
+
+def od_times(
+    network: Network, times: npt.ArrayLike, origins: npt.ArrayLike, dests: npt.ArrayLike
+) -> FloatArray:
+    """Minimum travel time from each origin node to each destination node at these link times.
+
+    Rows follow `origins`, columns follow `dests`. The no-through rule applies, so a path
+    never passes through a zone node. Unreachable pairs get inf.
+    """
+    link_t = _as_flows(network, times)
+    origin_arr = np.asarray(origins, dtype=np.int64).reshape(-1)
+    dest_arr = np.asarray(dests, dtype=np.int64).reshape(-1)
+    if np.any((origin_arr < 0) | (origin_arr >= network.n_nodes)) or np.any(
+        (dest_arr < 0) | (dest_arr >= network.n_nodes)
+    ):
+        raise ValueError("node id out of range")
+    router = _Router(network, origin_arr, dest_arr, np.zeros(origin_arr.shape[0]))
+    graph, _ = router._graph(link_t)
+    dist = dijkstra(graph, directed=True, indices=router.roots)
+    rows = np.searchsorted(router.roots, router.demand_origin)
+    return np.asarray(dist[np.ix_(rows, dest_arr)], dtype=np.float64)
 
 
 def assign(

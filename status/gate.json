@@ -253,6 +253,27 @@
    ],
    "start_total": 25.434210584660033,
    "by": "builder"
+  },
+  "6": {
+   "status": "todo",
+   "builder": 1,
+   "lead": 0,
+   "fails": 1,
+   "credits": 9.489784931343284,
+   "log": [
+    {
+     "at": "2026-12-31 03:49",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 05:18",
+     "kind": "fail",
+     "text": "the session ended without recording a result"
+    }
+   ],
+   "start_total": 27.3792882433665,
+   "by": "builder"
   }
  },
  "issues": [
