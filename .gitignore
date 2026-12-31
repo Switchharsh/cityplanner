@@ -1,0 +1,23 @@
+# Written by the gate or downloaded
+status/logs/
+status/run.log
+data/raw/
+metro-evolver-kiro.zip
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Tools
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+node_modules/
+dist/
