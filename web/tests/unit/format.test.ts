@@ -67,7 +67,9 @@ describe("figures", () => {
     const n = fixture("networks.json");
     const rows = figureRows(n);
     expect(rows.map((r) => r.label)).toEqual(["Perceived travel time", "Average trip time", "Rail share", "Congested road length", "Cost"]);
-    expect(rows[0].values).toEqual(["20.7 min", "19.7 min", "20.4 min"]);
+    // Travel times have two decimals, so close networks do not read the same.
+    expect(rows[0].values).toEqual(["20.66 min", "19.75 min", "20.45 min"]);
+    expect(rows[1].values).toEqual(["20.88 min", "21.31 min", "20.96 min"]);
     expect(rows[2].values).toEqual(["4.5%", "9.7%", "5.6%"]);
   });
 

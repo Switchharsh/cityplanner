@@ -38,7 +38,7 @@ test("loads with fixture data: headline, map, figures, no sample banner, no exte
   const nets = fixture("networks.json") as { networks: Record<string, { metrics: { perceived_time_min: number } }> };
   await openFigures(page);
   const firstRow = page.locator("#figures tbody tr").first();
-  await expect(firstRow).toContainText(`${nets.networks.real.metrics.perceived_time_min.toFixed(1)} min`);
+  await expect(firstRow).toContainText(`${nets.networks.real.metrics.perceived_time_min.toFixed(2)} min`);
   await expect(page.locator("#figures tbody tr")).toHaveCount(5);
   await expect(page.locator("#overlap li")).toHaveCount(3);
   if (await page.locator("#sheet-toggle").isVisible()) await page.locator("#sheet-toggle").click();

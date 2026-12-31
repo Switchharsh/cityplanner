@@ -228,6 +228,12 @@ Numbered D1, D2, ... Numbers are never reused.
 - All model parameters are Munich's values marked assumption, except `car_peak_time_factor` from the TomTom 2025 morning rush (New Delhi 1.30, New York 1.82). The four-mode model (walk, cycle, car, rail) is a poor fit for Delhi, where two-wheelers, buses and auto-rickshaws carry much of the traffic.
 - Fast evaluation takes 0.7-0.8 s (New York) and 2.2-2.3 s (Delhi) per network, against the 150 ms target, because of the zone count. Evolution there is impractical until a coarser zone grid per city is added.
 
+## D38. Chance level fills the budget (stage 2 issue S1; changes D29)
+
+- Each of the 200 chance networks (seed 20240) starts as `genome.random_network` on the real budget and line limit, then grows with `add_line` (or `extend_end` at the line limit) and `repair`, keeping a step only if it raises the cost, until it uses at least 90% of the budget. A network that has not got there after 400 steps is redrawn; compare raises an error after 5 x n redraws.
+- Before this change chance networks used a median of 46% of the budget against the champion's 99.9%, which made the chance overlap too low (real stations matched: median 27%, 95th percentile 46%). Now: 91% of the budget, median 43.8%, 95th percentile 56.3%. The champion's 66.7% is still above it.
+- Compare reuses full results from `full_results.npz` when the config hash, snapshot hash and lines match.
+
 ## Later
 
 - Nothing recorded yet.

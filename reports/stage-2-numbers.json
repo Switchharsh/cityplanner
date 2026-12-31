@@ -1,0 +1,418 @@
+{
+  "chance": {
+    "filtered_to_90pct": {
+      "drawn": 4000,
+      "evolved_stations_matched": {
+        "median": 0.40625,
+        "n": 333,
+        "p5": 0.26943069306930695,
+        "p95": 0.5444792833146695
+      },
+      "evolved_track_near_real": {
+        "median": 0.30293331461992257,
+        "n": 333,
+        "p5": 0.19251600965614238,
+        "p95": 0.4211042001737508
+      },
+      "kept": 333,
+      "real_stations_matched": {
+        "median": 0.4375,
+        "n": 333,
+        "p5": 0.3125,
+        "p95": 0.5416666666666666
+      },
+      "seed": 20260
+    },
+    "grown_to_90pct": {
+      "cost_share": {
+        "median": 0.912205319089443,
+        "n": 200,
+        "p5": 0.9005772407686937,
+        "p95": 0.9973128125178272
+      },
+      "evolved_stations_matched": {
+        "median": 0.43956043956043955,
+        "n": 200,
+        "p5": 0.28708286674132144,
+        "p95": 0.5770915032679736
+      },
+      "evolved_track_near_real": {
+        "median": 0.33367118048783084,
+        "n": 200,
+        "p5": 0.21109969476639417,
+        "p95": 0.4615793578726287
+      },
+      "failed_attempts": 0,
+      "lines": {
+        "median": 8.0,
+        "n": 200,
+        "p5": 7.0,
+        "p95": 8.0
+      },
+      "real_stations_matched": {
+        "median": 0.4479166666666667,
+        "n": 200,
+        "p5": 0.3119791666666667,
+        "p95": 0.5520833333333334
+      },
+      "seconds": 5.7,
+      "seed": 20250,
+      "stations": {
+        "median": 87.0,
+        "n": 200,
+        "p5": 78.0,
+        "p95": 100.04999999999998
+      }
+    },
+    "standard": {
+      "cost_share": {
+        "median": 0.4551107630603556,
+        "n": 200,
+        "p5": 0.09724451372531809,
+        "p95": 0.9509194724905612
+      },
+      "evolved_stations_matched": {
+        "median": 0.45454545454545453,
+        "n": 200,
+        "p5": 0.2088372093023256,
+        "p95": 0.7374999999999997
+      },
+      "evolved_track_near_real": {
+        "median": 0.3400379472652005,
+        "n": 200,
+        "p5": 0.14536561683061613,
+        "p95": 0.5826571116152548
+      },
+      "lines": {
+        "median": 4.0,
+        "n": 200,
+        "p5": 1.0,
+        "p95": 8.0
+      },
+      "real_stations_matched": {
+        "median": 0.2708333333333333,
+        "n": 200,
+        "p5": 0.05156250000000001,
+        "p95": 0.4583333333333333
+      }
+    }
+  },
+  "chance_compare_json": {
+    "cost_share_of_budget": {
+      "median": 0.45511076306035536,
+      "n": 200,
+      "p5": 0.09724451372531803,
+      "p95": 0.9509194724905595
+    },
+    "evolved_stations_matched": {
+      "median": 0.45454545454545453,
+      "n": 200,
+      "p5": 0.2088372093023256,
+      "p95": 0.7374999999999997
+    },
+    "evolved_track_near_real": {
+      "median": 0.3400379472652,
+      "n": 200,
+      "p5": 0.1453656168306165,
+      "p95": 0.5826571116152546
+    },
+    "real_stations_matched": {
+      "median": 0.2708333333333333,
+      "n": 200,
+      "p5": 0.05156250000000001,
+      "p95": 0.4583333333333333
+    }
+  },
+  "common_lines": {
+    "common_lines_gain_champion": 0.1135222494570911,
+    "common_lines_gain_real": 0.10072529149104881,
+    "fast_with_common_lines": {
+      "baseline": 20.662213001128944,
+      "champion": 19.967200022826557,
+      "real": 20.024393938090974
+    },
+    "fast_without_common_lines": {
+      "baseline": 20.725022307014214,
+      "champion": 20.080722272283648,
+      "real": 20.125119229582022
+    },
+    "margin_with": 0.05719391526441697,
+    "margin_without": 0.04439695729837467
+  },
+  "fitness_curve": {
+    "champion_at": {
+      "1": 20.336400594688342,
+      "100": 20.025030746946854,
+      "150": 20.00647409457355,
+      "20": 20.133612139704944,
+      "200": 19.987535114705885,
+      "250": 19.978022709730105,
+      "300": 19.967200022826557,
+      "50": 20.071921960514192
+    },
+    "champion_first": 20.336400594688342,
+    "champion_last": 19.967200022826557,
+    "gain_last_100": 0.02033509187932836,
+    "generations": 300,
+    "improvements_after_200": 19,
+    "last_improvement": 295,
+    "median_last": 19.99787807458474,
+    "resets": [],
+    "stagnation_last": 88
+  },
+  "full_check": {
+    "case": "target_mean_trip_km x0.7",
+    "champion_wins": true,
+    "full": {
+      "champion": {
+        "fitness_min": 13.831137259376831,
+        "iterations": 4,
+        "mean_time_min": 16.714115586558925,
+        "road_gap": 0.0009526408498278616,
+        "seconds": 215.04126477700265,
+        "shares": {
+          "car": 0.4792898220247501,
+          "cycle": 0.36804331378697597,
+          "rail": 0.08397284685724492,
+          "walk": 0.06869401733102898
+        }
+      },
+      "real": {
+        "fitness_min": 13.87296386535758,
+        "iterations": 4,
+        "mean_time_min": 16.761183128893087,
+        "road_gap": 0.0009074492476950314,
+        "seconds": 195.07693866699992,
+        "shares": {
+          "car": 0.4793455692786303,
+          "cycle": 0.3688729020457574,
+          "rail": 0.08333282372275962,
+          "walk": 0.06844870495285271
+        }
+      }
+    },
+    "full_margin": 0.04182660598074861,
+    "seconds": 215.5
+  },
+  "leave_one_out_fast_loss": {
+    "1": 0.05118318411907197,
+    "2": 0.03460542625168728,
+    "3": 0.0703821061945078,
+    "4": 0.06154083442601532,
+    "5": 0.04484686288402173,
+    "6": 0.02761183171867998,
+    "7": 0.011584511170866563,
+    "8": 0.09387232331087247
+  },
+  "margin": {
+    "fast_champion": 19.967200022826557,
+    "fast_margin": 0.05719391526442408,
+    "fast_minus_full_champion": 0.31695442353514025,
+    "fast_minus_full_real": 0.27674059555952724,
+    "fast_real": 20.02439393809098,
+    "full_champion": 19.650245599291416,
+    "full_margin": 0.09740774324003709,
+    "full_margin_share": 0.004932623717383444,
+    "full_real": 19.747653342531454,
+    "gain_over_baseline_full_champion": 1.0119674018375306,
+    "gain_over_baseline_full_real": 0.9145596585974936,
+    "sensitivity_margins": {
+      "headway x0.7": 0.054431408399363335,
+      "headway x1.3": 0.05931977919239273,
+      "mean_trip_distance x0.7": 0.020214536394522753,
+      "mean_trip_distance x1.3": 0.11767801714926662,
+      "station_cost_weight x0.7": 0.05719391526442408,
+      "station_cost_weight x1.3": 0.05719391526442408,
+      "theta x0.7": 0.057309676239306384,
+      "theta x1.3": 0.05633738204594252,
+      "transfer_penalty x0.7": 0.05835794134189243,
+      "transfer_penalty x1.3": 0.05615154898469399,
+      "trips_per_resident x0.7": 0.03911594469103363,
+      "trips_per_resident x1.3": 0.07109303346437557
+    }
+  },
+  "overlap_champion": {
+    "evolved_stations_matched": 0.5443037974683544,
+    "evolved_track_near_real": 0.48728689739035125,
+    "real_stations_matched": 0.6666666666666666
+  },
+  "structure": {
+    "champion": {
+      "candidate_stops_merged_into_s": 7,
+      "circuity_per_line": [
+        1.0735379553829696,
+        1.2729656733128745,
+        1.0752097570546633,
+        1.6685901504934653,
+        1.0526386655027968,
+        1.0834982237590378,
+        1.7366418603021954,
+        2.5196613246666293
+      ],
+      "cost": {
+        "line_km": 156.4390276405575,
+        "line_km_over_unique_km": 1.6184650467993476,
+        "line_km_part": 15.64390276405575,
+        "station_part": 39.5,
+        "stations": 79,
+        "total": 151.80278826172466,
+        "track_part": 96.65888549766892,
+        "unique_track_km": 96.65888549766892
+      },
+      "first_wait_min_by_lines_on_hop": {
+        "1": 2.5,
+        "2": 1.25,
+        "3": 0.8333333333333334
+      },
+      "hops_after_merge_under_300m": 0,
+      "hops_after_merge_under_500m": 1,
+      "hops_by_number_of_lines": {
+        "1": 42,
+        "2": 34,
+        "3": 9
+      },
+      "line_hops_total": 137,
+      "line_pairs_sharing_hops": {
+        "1-2": 7,
+        "1-7": 6,
+        "2-3": 1,
+        "2-4": 7,
+        "2-5": 2,
+        "2-6": 3,
+        "2-7": 9,
+        "3-6": 8,
+        "3-7": 2,
+        "4-8": 1,
+        "5-6": 14,
+        "5-7": 1
+      },
+      "lines": 8,
+      "max_turn_deg": 119.14333250161857,
+      "repeated_nodes_in_a_line": 0,
+      "s_stations_used": 7,
+      "shared_track_km": 49.403643158285085,
+      "shared_track_share": 0.5111133125932487,
+      "spacing_after_merge_m": {
+        "max": 1984.1408567123951,
+        "median": 1177.7908699917405,
+        "min": 332.74734281710533,
+        "n": 137,
+        "p5": 662.1657616388126
+      },
+      "spacing_candidates_m": {
+        "max": 1984.1408567123951,
+        "median": 1177.7908699917405,
+        "min": 579.3314599064106,
+        "n": 137,
+        "p5": 661.0654372978333
+      },
+      "stops_collapsed_in_lines": 0,
+      "stops_per_line": [
+        13,
+        22,
+        16,
+        19,
+        20,
+        23,
+        13,
+        19
+      ],
+      "turns_over_60_deg": 10,
+      "turns_over_90_deg": 4,
+      "u_hops_on_s_hops": 0,
+      "unique_candidate_stops": 79,
+      "unique_hops": 85,
+      "unique_nodes_after_merge": 79,
+      "unique_track_km": 96.65888549766892
+    },
+    "real": {
+      "candidate_stops_merged_into_s": 11,
+      "circuity_per_line": [
+        1.1083363645860307,
+        1.5616960735554213,
+        1.9640123347368525,
+        1.1281281629323145,
+        1.2582086970504056,
+        1.1413346230171464,
+        1.2440521439977776,
+        1.3706417592265892
+      ],
+      "cost": {
+        "line_km": 135.8830253053021,
+        "line_km_over_unique_km": 1.504419393045636,
+        "line_km_part": 13.588302530530212,
+        "station_part": 48.0,
+        "stations": 96,
+        "total": 151.91087211015548,
+        "track_part": 90.3225695796253,
+        "unique_track_km": 90.3225695796253
+      },
+      "first_wait_min_by_lines_on_hop": {
+        "1": 2.5,
+        "2": 1.25,
+        "3": 0.8333333333333334,
+        "4": 0.625
+      },
+      "hops_after_merge_under_300m": 0,
+      "hops_after_merge_under_500m": 5,
+      "hops_by_number_of_lines": {
+        "1": 58,
+        "2": 30,
+        "3": 8,
+        "4": 3
+      },
+      "line_hops_total": 154,
+      "line_pairs_sharing_hops": {
+        "1-2": 3,
+        "1-7": 10,
+        "1-8": 3,
+        "2-7": 8,
+        "2-8": 13,
+        "3-6": 8,
+        "3-8": 2,
+        "4-5": 8,
+        "5-7": 3,
+        "5-8": 3,
+        "7-8": 11
+      },
+      "lines": 8,
+      "max_turn_deg": 83.05554657783213,
+      "repeated_nodes_in_a_line": 0,
+      "s_stations_used": 11,
+      "shared_track_km": 33.23115162432997,
+      "shared_track_share": 0.36791636662899097,
+      "spacing_after_merge_m": {
+        "max": 4015.799418527558,
+        "median": 875.4008335386728,
+        "min": 331.0780850089189,
+        "n": 154,
+        "p5": 544.6158794592243
+      },
+      "spacing_candidates_m": {
+        "max": 4015.799418527558,
+        "median": 877.00481722934,
+        "min": 331.0780850089189,
+        "n": 154,
+        "p5": 578.1733673149236
+      },
+      "stops_collapsed_in_lines": 0,
+      "stops_per_line": [
+        15,
+        27,
+        25,
+        13,
+        18,
+        26,
+        19,
+        19
+      ],
+      "turns_over_60_deg": 6,
+      "turns_over_90_deg": 0,
+      "u_hops_on_s_hops": 2,
+      "unique_candidate_stops": 96,
+      "unique_hops": 99,
+      "unique_nodes_after_merge": 96,
+      "unique_track_km": 90.3225695796253
+    }
+  }
+}

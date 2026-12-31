@@ -9,13 +9,21 @@ export interface FigureRow {
   values: [string, string, string]; // baseline, real, champion
 }
 
+// Travel times differ by about 0.1 min between networks, so they get two decimals: with one,
+// the real and evolved networks can both read the same value under a "beat" headline.
+const TIME_DIGITS = 2;
+
 const ROWS: { label: string; hint: string; get: (m: Metrics) => string }[] = [
   {
     label: "Perceived travel time",
     hint: "average over all trips, all modes; lower is better (the fitness)",
-    get: (m) => minutes(m.perceived_time_min),
+    get: (m) => minutes(m.perceived_time_min, TIME_DIGITS),
   },
-  { label: "Average trip time", hint: "time of the mode people choose", get: (m) => minutes(m.mean_trip_time_min) },
+  {
+    label: "Average trip time",
+    hint: "time of the mode people choose",
+    get: (m) => minutes(m.mean_trip_time_min, TIME_DIGITS),
+  },
   { label: "Rail share", hint: "share of trips by U-Bahn or S-Bahn", get: (m) => percent(m.rail_share) },
   { label: "Congested road length", hint: "roads over capacity at peak hour", get: (m) => km(m.congested_road_km) },
   { label: "Cost", hint: "build cost in model units", get: (m) => costUnits(m.cost) },

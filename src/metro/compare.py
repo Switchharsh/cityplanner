@@ -8,9 +8,21 @@ and the reverse. Track overlap is the share of evolved track length within 500 m
 each evolved segment is cut into equal pieces of at most 50 m, and a piece counts when its
 midpoint is within 500 m of the nearest real segment.
 
-Chance level. The same three figures for `--chance` (200) random networks from
-`genome.random_network` with a fixed seed, on the real network's budget and line limit, as the
-median and 5th and 95th percentiles.
+Chance level. The same three figures for `--chance` (200) random networks, as the median and
+5th and 95th percentiles. The networks fill the budget like the champion does: each starts as
+`genome.random_network` on the real network's budget and line limit, then `genome.add_line` (or
+`genome.extend_end` once it has the line limit) followed by `genome.repair` grows it, keeping a
+step only when it raises the cost, until it uses at least `FILL_SHARE` (90%) of the budget. A
+network that has not reached that share after `GROW_STEPS` steps is dropped and a new one is
+drawn. Everything comes from one generator seeded with `--chance-seed`, so the sample is
+deterministic. Only genome functions build the networks (they never see the real U-Bahn) and
+repair keeps each one valid. `chance.cost_share_of_budget` records the share they use.
+
+Cached full results. The baseline, real network and champion full evaluations are taken from
+`run_dir/full_results.npz` (written by `metro export`) when an entry there has the same config
+hash, snapshot hash and lines (`metro.export.network_key`); their `source` then names that file.
+The baseline still runs when its car times (`baseline_car.npy`) are missing. The sensitivity
+case baselines always run.
 
 Sensitivity. Twelve cases: theta, trips per resident, mean trip distance, headway (U-Bahn and
 S-Bahn headways together), transfer penalty and the station cost weight, each times 0.7 and 1.3,
@@ -58,7 +70,8 @@ from metro.city import CityError, add_city_argument, load_city
 from metro.cost import NetworkCost
 from metro.evaluate import Evaluator, FloatArray, Result, Study
 from metro.evolve import CHAMPION_DIR, STATE_FILE
-from metro.genome import random_network
+from metro.export import FULL_RESULTS, cached_summaries
+from metro.genome import CityInputs, CostFn, Network, add_line, extend_end, random_network, repair
 from metro.pipeline import BASELINE_FILE, BASELINE_META, BLAS_VARS, city_inputs
 from metro.snapshot import load_config
 
@@ -67,6 +80,9 @@ TRACK_RADIUS_M = 500.0
 TRACK_STEP_M = 50.0
 CHANCE_NETWORKS = 200
 CHANCE_SEED = 20240
+FILL_SHARE = 0.9
+GROW_STEPS = 400
+MAX_FAILED_PER_NETWORK = 5
 SENSITIVITY = 0.3
 BEAT_SHARE = 0.8
 OUTPUT_JSON = "comparison.json"
@@ -183,6 +199,57 @@ def chance_summary(values: Sequence[float]) -> dict[str, float]:
     arr = np.asarray(values, dtype=np.float64)
     p5, median, p95 = np.percentile(arr, [5.0, 50.0, 95.0])
     return {"median": float(median), "p5": float(p5), "p95": float(p95), "n": int(arr.size)}
+
+
+def budget_filling_network(
+    city: CityInputs,
+    rng: np.random.Generator,
+    budget: float,
+    max_lines: int,
+    cost: CostFn,
+    fill_share: float = FILL_SHARE,
+    steps: int = GROW_STEPS,
+) -> Network | None:
+    """A random network grown until it uses at least fill_share of the budget, else None."""
+    net = random_network(city, rng, budget, max_lines, cost)
+    current = cost(net)
+    for _ in range(steps):
+        if current >= fill_share * budget:
+            break
+        grow = add_line if len(net) < max_lines else extend_end
+        trial = repair(grow(net, city, rng), city, budget, max_lines, cost)
+        trial_cost = cost(trial)
+        if trial_cost > current:
+            net, current = trial, trial_cost
+    return net if current >= fill_share * budget else None
+
+
+def chance_networks(
+    city: CityInputs,
+    rng: np.random.Generator,
+    n: int,
+    budget: float,
+    max_lines: int,
+    cost: CostFn,
+    fill_share: float = FILL_SHARE,
+) -> tuple[list[Network], int]:
+    """n budget-filling networks and the number of dropped attempts.
+
+    Raises RuntimeError after MAX_FAILED_PER_NETWORK * n dropped attempts.
+    """
+    nets: list[Network] = []
+    failed = 0
+    while len(nets) < n:
+        net = budget_filling_network(city, rng, budget, max_lines, cost, fill_share)
+        if net is not None:
+            nets.append(net)
+            continue
+        failed += 1
+        if failed > MAX_FAILED_PER_NETWORK * max(n, 1):
+            raise RuntimeError(
+                f"only {len(nets)} of {n} random networks reached {fill_share:.0%} of the budget"
+            )
+    return nets, failed
 
 
 # ---------------------------------------------------------------------------
@@ -386,20 +453,32 @@ def run_default(argv: Sequence[str] | None = None) -> int:
 
     report = _matching_report(city.evaluation_report, hashes)
     car = _cached_car(run_dir, hashes)
+    cached = cached_summaries(
+        run_dir,
+        {"baseline": [], "real": real, "champion": champion},
+        hashes["config_hash"],
+        hashes["snapshot_hash"],
+    )
+    cache_source = (run_dir / FULL_RESULTS).as_posix()
+    run_champ = "champion" not in cached
+    run_base = car is None or (report is None and "baseline" not in cached)
+    run_real = report is None and "real" not in cached
     for var in BLAS_VARS:
         os.environ[var] = "1"
     common = (str(snap_path), str(rail_path))
     demand_cases = [c for c in SENSITIVITY_CASES if c.demand]
-    jobs = 1 + int(report is None or car is None) + int(report is None) + len(demand_cases)
+    jobs = int(run_champ) + int(run_base) + int(run_real) + len(demand_cases)
     with ProcessPoolExecutor(
         max_workers=max(1, min(args.workers, jobs)), mp_context=get_context("spawn")
     ) as pool:
-        champ_f = pool.submit(_full_job, *common, dict(config), champion)
+        champ_f: Future[tuple[dict[str, Any], FloatArray]] | None = None
         base_f: Future[tuple[dict[str, Any], FloatArray]] | None = None
         real_f: Future[tuple[dict[str, Any], FloatArray]] | None = None
-        if report is None or car is None:
+        if run_champ:
+            champ_f = pool.submit(_full_job, *common, dict(config), champion)
+        if run_base:
             base_f = pool.submit(_full_job, *common, dict(config), [])
-        if report is None:
+        if run_real:
             real_f = pool.submit(_full_job, *common, dict(config), real)
         case_f = {
             c: pool.submit(
@@ -415,15 +494,21 @@ def run_default(argv: Sequence[str] | None = None) -> int:
         rng = np.random.default_rng(args.chance_seed)
         samples: dict[str, list[float]] = {k: [] for k in champ_overlap}
         cost_share: list[float] = []
-        for _ in range(args.chance):
-            net = random_network(city_in, rng, budget, max_lines, lambda n: ev.u_cost(n).total)
+        chance_nets, chance_failed = chance_networks(
+            city_in, rng, args.chance, budget, max_lines, lambda n: float(ev.u_cost(n).total)
+        )
+        for net in chance_nets:
             for k, v in overlaps(net, real, cxy).items():
                 samples[k].append(v)
             cost_share.append(float(ev.u_cost(net).total) / budget)
         chance = {k: chance_summary(v) for k, v in samples.items()}
         chance_done = time.perf_counter()
 
-        champ_full, _ = champ_f.result()
+        if champ_f is not None:
+            champ_full, _ = champ_f.result()
+        else:
+            champ_full = {**cached["champion"], "source": cache_source}
+        base_full: dict[str, Any] | None = None
         if base_f is not None:
             base_full, fresh_car = base_f.result()
             car = fresh_car if car is None else car
@@ -432,8 +517,12 @@ def run_default(argv: Sequence[str] | None = None) -> int:
             base_full = {**report["baseline"], "source": source}
             real_full = {**report["real"], "source": source}
         else:
-            assert real_f is not None
-            real_full, _ = real_f.result()
+            if base_full is None:
+                base_full = {**cached["baseline"], "source": cache_source}
+            if real_f is not None:
+                real_full, _ = real_f.result()
+            else:
+                real_full = {**cached["real"], "source": cache_source}
         case_results = {c: f.result() for c, f in case_f.items()}
     full_done = time.perf_counter()
     assert car is not None
@@ -507,6 +596,11 @@ def run_default(argv: Sequence[str] | None = None) -> int:
             "networks": args.chance,
             "seed": args.chance_seed,
             "cost_share_of_budget": chance_summary(cost_share),
+            "lines": chance_summary([len(net) for net in chance_nets]),
+            "fill_share": FILL_SHARE,
+            "failed_attempts": chance_failed,
+            "method": "genome.random_network grown with add_line/extend_end and repair "
+            "to at least fill_share of the budget",
         },
         "sensitivity": {
             "cases": cases,

@@ -255,6 +255,20 @@ def _save_cache(path: Path, entries: Mapping[str, tuple[str, FullResult]]) -> No
             os.unlink(tmp)
 
 
+def cached_summaries(
+    run_dir: Path, nets: Mapping[str, Lines], config_hash: str, snapshot_hash: str
+) -> dict[str, JSON]:
+    """Full-evaluation summaries from run_dir/full_results.npz for the networks whose entry has
+    the same key (config hash, snapshot hash and lines). Networks without one are left out."""
+    cache = _load_cache(run_dir / FULL_RESULTS)
+    out: dict[str, JSON] = {}
+    for name, lines in nets.items():
+        entry = cache.get(name)
+        if entry is not None and entry[0] == network_key(lines, config_hash, snapshot_hash):
+            out[name] = dict(entry[1].summary)
+    return out
+
+
 def full_results(
     run_dir: Path,
     nets: Mapping[str, list[list[int]]],
