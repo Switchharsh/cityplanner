@@ -1,0 +1,471 @@
+{
+  "budget": 151.91087211015557,
+  "champion": {
+    "cost_total": 151.80278826172466,
+    "evolve_fitness": 19.967200022826557,
+    "generation": 295,
+    "hash": "dd0ca9e01314a607d8f73d538eb014dbad907ac68e93c30a2e6527d7511c1b2d",
+    "lines": [
+      [
+        2158,
+        2128,
+        1964,
+        1947,
+        1954,
+        2008,
+        6331,
+        6313,
+        6350,
+        6362,
+        4803,
+        4811,
+        6636
+      ],
+      [
+        2994,
+        1101,
+        1109,
+        894,
+        899,
+        1066,
+        1574,
+        1541,
+        1364,
+        1335,
+        1358,
+        2008,
+        6331,
+        6313,
+        6350,
+        6362,
+        4803,
+        4811,
+        6636,
+        6655,
+        6637,
+        4860
+      ],
+      [
+        5795,
+        1515,
+        1492,
+        1268,
+        1246,
+        1257,
+        1342,
+        1358,
+        2008,
+        1986,
+        2097,
+        2113,
+        2042,
+        3631,
+        3602,
+        3591
+      ],
+      [
+        1101,
+        1109,
+        894,
+        899,
+        1066,
+        1574,
+        1541,
+        1364,
+        1341,
+        6327,
+        6378,
+        6299,
+        6313,
+        6420,
+        6428,
+        2078,
+        6930,
+        6893,
+        6917
+      ],
+      [
+        176,
+        150,
+        280,
+        253,
+        2887,
+        2861,
+        2610,
+        2623,
+        2764,
+        1469,
+        1431,
+        1279,
+        1364,
+        1335,
+        1358,
+        6331,
+        6419,
+        6428,
+        6973,
+        6234
+      ],
+      [
+        176,
+        150,
+        280,
+        253,
+        2887,
+        2861,
+        2610,
+        2623,
+        2764,
+        1469,
+        1431,
+        1279,
+        1364,
+        1335,
+        1358,
+        2008,
+        1986,
+        2097,
+        2113,
+        2042,
+        3631,
+        3602,
+        3591
+      ],
+      [
+        1257,
+        1342,
+        1358,
+        6331,
+        6313,
+        6350,
+        6362,
+        4803,
+        4811,
+        6636,
+        6655,
+        6637,
+        4860
+      ],
+      [
+        6532,
+        6566,
+        6731,
+        6770,
+        6278,
+        6182,
+        6350,
+        6327,
+        1341,
+        1342,
+        1364,
+        1260,
+        1257,
+        1384,
+        1391,
+        5027,
+        4983,
+        4991,
+        4703
+      ]
+    ]
+  },
+  "champion_wins_full": true,
+  "chance": {
+    "cost_share_of_budget": {
+      "median": 0.45511076306035536,
+      "n": 200,
+      "p5": 0.09724451372531803,
+      "p95": 0.9509194724905595
+    },
+    "evolved_stations_matched": {
+      "median": 0.45454545454545453,
+      "n": 200,
+      "p5": 0.2088372093023256,
+      "p95": 0.7374999999999997
+    },
+    "evolved_track_near_real": {
+      "median": 0.3400379472652,
+      "n": 200,
+      "p5": 0.1453656168306165,
+      "p95": 0.5826571116152546
+    },
+    "networks": 200,
+    "real_stations_matched": {
+      "median": 0.2708333333333333,
+      "n": 200,
+      "p5": 0.05156250000000001,
+      "p95": 0.4583333333333333
+    },
+    "seed": 20240
+  },
+  "config_hash": "bd4bb03200461c83ef7fe3e7903a2cc14206168fba474b9534de836a8db4d909",
+  "fast": {
+    "champion": 19.967200022826557,
+    "real": 20.02439393809098
+  },
+  "full": {
+    "baseline": {
+      "fitness_min": 20.662213001128947,
+      "iterations": 5,
+      "mean_time_min": 20.88466319665684,
+      "road_gap": 0.000919961113980033,
+      "seconds": 588.2033023170006,
+      "shares": {
+        "car": 0.5665342794397972,
+        "cycle": 0.34890012933642667,
+        "rail": 0.04470780288979753,
+        "walk": 0.03985778833397871
+      }
+    },
+    "champion": {
+      "fitness_min": 19.650245599291416,
+      "iterations": 4,
+      "mean_time_min": 21.226656837087493,
+      "road_gap": 0.0009289276586303322,
+      "seconds": 467.34888809199947,
+      "shares": {
+        "car": 0.544686685200585,
+        "cycle": 0.31773908678944485,
+        "rail": 0.0994232875751441,
+        "walk": 0.03815094043482601
+      }
+    },
+    "real": {
+      "fitness_min": 19.747653342531454,
+      "iterations": 4,
+      "mean_time_min": 21.309692111270465,
+      "road_gap": 0.0009523461996824996,
+      "seconds": 449.59324110499983,
+      "shares": {
+        "car": 0.5454278150148593,
+        "cycle": 0.31970684284607603,
+        "rail": 0.09679495954124878,
+        "walk": 0.03807038259781589
+      }
+    }
+  },
+  "headline": {
+    "beat": true,
+    "rediscovered": true,
+    "text": "Evolution rediscovered much of Munich's U-Bahn and beat it in this simulation"
+  },
+  "max_lines": 8,
+  "method": {
+    "beat_share": 0.8,
+    "positions": "Study.candidate_xy; track is straight segments between stops",
+    "sensitivity": 0.3,
+    "station_radius_m": 750.0,
+    "track_radius_m": 500.0,
+    "track_step_m": 50.0
+  },
+  "overlap": {
+    "evolved_stations_matched": 0.5443037974683544,
+    "evolved_track_near_real": 0.48728689739035125,
+    "real_stations_matched": 0.6666666666666666
+  },
+  "run_dir": "runs/munich/seed-42",
+  "seconds": {
+    "chance": 9.2,
+    "full_evaluations": 1123.7,
+    "total": 1125.2
+  },
+  "sensitivity": {
+    "cases": [
+      {
+        "car_times": "main baseline",
+        "case": "theta",
+        "champion_fitness": 16.016205812822758,
+        "champion_wins": true,
+        "factor": 0.7,
+        "parameters": [
+          "theta"
+        ],
+        "real_fitness": 16.073515489062064
+      },
+      {
+        "car_times": "main baseline",
+        "case": "theta",
+        "champion_fitness": 21.881686501369295,
+        "champion_wins": true,
+        "factor": 1.3,
+        "parameters": [
+          "theta"
+        ],
+        "real_fitness": 21.938023883415237
+      },
+      {
+        "car_times": "case baseline (full)",
+        "case": "trips_per_resident",
+        "case_baseline": {
+          "fitness_min": 19.47237257403809,
+          "iterations": 3,
+          "mean_time_min": 19.23770311754324,
+          "road_gap": 0.0009906624136129753,
+          "seconds": 261.07410224399973,
+          "shares": {
+            "car": 0.6045847063445942,
+            "cycle": 0.3174977379996665,
+            "rail": 0.038885679928658975,
+            "walk": 0.03903187572708034
+          }
+        },
+        "champion_fitness": 18.882326143830607,
+        "champion_wins": true,
+        "factor": 0.7,
+        "parameters": [
+          "trips_per_resident_peak_hour"
+        ],
+        "real_fitness": 18.92144208852164
+      },
+      {
+        "car_times": "case baseline (full)",
+        "case": "trips_per_resident",
+        "case_baseline": {
+          "fitness_min": 21.747419751072528,
+          "iterations": 6,
+          "mean_time_min": 22.354782591529162,
+          "road_gap": 0.0009685613352838312,
+          "seconds": 833.00013967,
+          "shares": {
+            "car": 0.5275989807374567,
+            "cycle": 0.38147147803869774,
+            "rail": 0.050303660934639526,
+            "walk": 0.040625880289206086
+          }
+        },
+        "champion_fitness": 20.948132360223134,
+        "champion_wins": true,
+        "factor": 1.3,
+        "parameters": [
+          "trips_per_resident_peak_hour"
+        ],
+        "real_fitness": 21.01922539368751
+      },
+      {
+        "car_times": "case baseline (full)",
+        "case": "mean_trip_distance",
+        "case_baseline": {
+          "fitness_min": 14.551160764774446,
+          "iterations": 4,
+          "mean_time_min": 16.21823817668496,
+          "road_gap": 0.0009488832616830968,
+          "seconds": 400.02620984500027,
+          "shares": {
+            "car": 0.49827672022477043,
+            "cycle": 0.39343270064631064,
+            "rail": 0.03706536877770762,
+            "walk": 0.07122521035121136
+          }
+        },
+        "champion_fitness": 13.993697318512462,
+        "champion_wins": true,
+        "factor": 0.7,
+        "parameters": [
+          "target_mean_trip_km"
+        ],
+        "real_fitness": 14.013911854906985
+      },
+      {
+        "car_times": "case baseline (full)",
+        "case": "mean_trip_distance",
+        "case_baseline": {
+          "fitness_min": 26.940799218691154,
+          "iterations": 6,
+          "mean_time_min": 26.358348250625806,
+          "road_gap": 0.0008890527945229766,
+          "seconds": 654.7322757410011,
+          "shares": {
+            "car": 0.5988280066068041,
+            "cycle": 0.31929166733205006,
+            "rail": 0.057524474787482474,
+            "walk": 0.024355851273663416
+          }
+        },
+        "champion_fitness": 26.035051287319906,
+        "champion_wins": true,
+        "factor": 1.3,
+        "parameters": [
+          "target_mean_trip_km"
+        ],
+        "real_fitness": 26.152729304469172
+      },
+      {
+        "car_times": "main baseline",
+        "case": "headway",
+        "champion_fitness": 19.857301651497863,
+        "champion_wins": true,
+        "factor": 0.7,
+        "parameters": [
+          "ubahn_headway_min",
+          "sbahn_headway_min"
+        ],
+        "real_fitness": 19.911733059897227
+      },
+      {
+        "car_times": "main baseline",
+        "case": "headway",
+        "champion_fitness": 20.065130335059983,
+        "champion_wins": true,
+        "factor": 1.3,
+        "parameters": [
+          "ubahn_headway_min",
+          "sbahn_headway_min"
+        ],
+        "real_fitness": 20.124450114252376
+      },
+      {
+        "car_times": "main baseline",
+        "case": "transfer_penalty",
+        "champion_fitness": 19.921977373349932,
+        "champion_wins": true,
+        "factor": 0.7,
+        "parameters": [
+          "transfer_penalty_min"
+        ],
+        "real_fitness": 19.980335314691825
+      },
+      {
+        "car_times": "main baseline",
+        "case": "transfer_penalty",
+        "champion_fitness": 20.004410600624897,
+        "champion_wins": true,
+        "factor": 1.3,
+        "parameters": [
+          "transfer_penalty_min"
+        ],
+        "real_fitness": 20.06056214960959
+      },
+      {
+        "budget": 137.51087211015556,
+        "car_times": "main baseline",
+        "case": "station_cost_weight",
+        "champion_cost": 139.95278826172466,
+        "champion_fitness": 19.967200022826557,
+        "champion_wins": false,
+        "champion_within_budget": false,
+        "factor": 0.7,
+        "parameters": [],
+        "real_fitness": 20.02439393809098,
+        "station_weight": 0.35
+      },
+      {
+        "budget": 166.31087211015557,
+        "car_times": "main baseline",
+        "case": "station_cost_weight",
+        "champion_cost": 163.65278826172465,
+        "champion_fitness": 19.967200022826557,
+        "champion_wins": true,
+        "champion_within_budget": true,
+        "factor": 1.3,
+        "parameters": [],
+        "real_fitness": 20.02439393809098,
+        "station_weight": 0.65
+      }
+    ],
+    "champion_win_share": 0.9166666666666666,
+    "evaluation": "fast; see metro.compare docstring for the car times of each case",
+    "ranking_changes": 1
+  },
+  "snapshot_hash": "974fb5266bf09b7e748baa53badf722ace29513f31385797cb9c5fc72852cac8",
+  "warnings": []
+}
