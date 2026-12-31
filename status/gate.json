@@ -110,8 +110,8 @@
    "by": "builder"
   },
   "3.2": {
-   "status": "done",
-   "builder": 1,
+   "status": "todo",
+   "builder": 0,
    "lead": 0,
    "fails": 0,
    "credits": 7.868422935986732,
@@ -145,6 +145,11 @@
      "at": "2026-12-31 03:25",
      "kind": "pass",
      "text": "uv run ruff check . && uv run mypy && uv run pytest -q && uv run metro build"
+    },
+    {
+     "at": "2026-12-31 03:31",
+     "kind": "issue",
+     "text": "Cars can take shortcuts through zone nodes over high-capacity connectors, which makes road congestion wrong. Make it impossible for a route to pass through a zone (for example separate origin and destination nodes per zone, or a no-through rule in roads.py), and add a test. Replaces issue 9"
     }
    ],
    "start_total": 8.281147861807629,
@@ -262,13 +267,21 @@
    "task": "3.2",
    "text": "Zone nodes can carry through traffic: connectors are two-way with huge capacity and assignment does not forbid passing through a zone",
    "minor": true,
-   "open": true
+   "open": false,
+   "evidence": "duplicate: logged again as a blocking issue"
   },
   {
    "id": 10,
    "task": "5.2",
    "text": "zone_times takes about 103 ms on 1000 zones (builder measurement), leaving under 50 ms of the 150 ms fast-evaluation target for the rest; check timing when evaluate.py is built",
    "minor": true,
+   "open": true
+  },
+  {
+   "id": 11,
+   "task": "3.2",
+   "text": "Cars can take shortcuts through zone nodes over high-capacity connectors, which makes road congestion wrong. Make it impossible for a route to pass through a zone (for example separate origin and destination nodes per zone, or a no-through rule in roads.py), and add a test. Replaces issue 9",
+   "minor": false,
    "open": true
   }
  ],

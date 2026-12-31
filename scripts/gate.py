@@ -319,6 +319,15 @@ def act(a, st, tasks):
         need(not blocking(st), "there are open blocking issues")
 
 
+def reopen(st) -> bool:
+    """A task that passed while a blocking issue on it is still open needs rework: new attempts, same credit cap."""
+    todo = {i["task"] for i in blocking(st) if rec(st, i["task"])["status"] == "done"}
+    for t in todo:
+        rec(st, t).update(status="todo", builder=0, lead=0, fails=0)
+        log(rec(st, t), "reopen", "passed with a blocking issue still open")
+    return bool(todo)
+
+
 def startable(st, tasks, now) -> list:
     out = []
     for t in tasks:
@@ -458,6 +467,8 @@ def run(unattended=None) -> int:
             if main([kind, st["active"], "--why", "the session ended without recording a result"]):
                 return 1
             continue
+        if reopen(st):
+            save(st, tasks)
         if message.startswith("Task "):
             t = message.split()[1]
             r = rec(st, t)

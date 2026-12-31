@@ -221,6 +221,17 @@ true
         self.assertEqual(sorted(st["approvals"]), ["1", "2"])
         self.assertIn("approved unattended", (self.root / "STATUS.md").read_text())
 
+    def test_pass_with_open_blocking_issue_is_reworked(self):
+        self.ok("start", "1", "--by", "builder")
+        self.ok("issue", "1", "wrong totals")
+        self.ok("pass", "1", "--test", "true")
+        gate = f"{sys.executable} {HERE}/gate.py"
+        self.fake_kiro(f"[ -e fixed ] && exit; touch fixed; {gate} start 1 --by builder && {gate} pass 1 --test true"
+                       f" && {gate} close 1 --evidence ok")
+        self.run_gate("run")
+        st = json.loads((self.root / "status/gate.json").read_text())
+        self.assertEqual((st["tasks"]["1"]["status"], st["issues"][0]["open"]), ("done", False))
+
     def test_unattended_needs_a_finished_check(self):
         self.stage1()
         (self.root / "reports").mkdir()
