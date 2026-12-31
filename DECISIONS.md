@@ -100,6 +100,10 @@ Numbered D1, D2, ... Numbers are never reused.
 - `data/munich/snapshot.json`, `rail.json` and `layers.geojson` (total 5.7 MB). Coordinates are WGS84, rounded to 5 decimals. Keys are sorted, so reruns are byte-identical. Water is simplified by 5 m. The manifest is not changed.
 - Libraries: h3 4.5.1, pyproj and shapely, added with `uv add`. Their stubs are missing, so mypy ignores those modules through `[[tool.mypy.overrides]]` in `pyproject.toml`.
 
+## D19. Walk offset and detour as config (stage 1, task 5.2)
+
+- `station_offset_m` (350) and `walk_detour_factor` (1.3) are now parameters in `config/munich.yaml`, both `status: assumption`. `metro.rail.access_times` keeps the same values as defaults. `network_cost` raises an error when two lines give the same station pair different track lengths, instead of picking one.
+
 ## Later
 
 - Nothing recorded yet.

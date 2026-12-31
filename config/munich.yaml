@@ -35,6 +35,12 @@ parameters:
   max_access_m:
     value: 1200
     status: assumption
+  station_offset_m:
+    value: 350
+    status: assumption
+  walk_detour_factor:
+    value: 1.3
+    status: assumption
   ubahn_speed_kmh:
     value: 45
     status: assumption

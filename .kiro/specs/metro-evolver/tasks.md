@@ -30,9 +30,9 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
   - _Needs: 3_
   - _Requirements: 3.1 to 3.4_
 
-- [ ] 5. Implement rail, mode choice and cost
+- [x] 5. Implement rail, mode choice and cost
   - [x] 5.1 **Reference:** hand-calculated five-station rail example and cost example, with the arithmetic in comments
-  - [ ] 5.2 Implement `rail.py`, `modes.py` and `cost.py`
+  - [x] 5.2 Implement `rail.py`, `modes.py` and `cost.py`
   - _Needs: 1_
   - _Requirements: 4.1 to 4.3, 4.5, 5.1, 5.3_
 

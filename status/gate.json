@@ -170,6 +170,32 @@
    ],
    "start_total": 16.603254063200662,
    "by": "lead"
+  },
+  "5.2": {
+   "status": "done",
+   "builder": 1,
+   "lead": 0,
+   "fails": 0,
+   "credits": 1.4186204543946914,
+   "log": [
+    {
+     "at": "2026-12-31 03:26",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 03:30",
+     "kind": "issue",
+     "text": "zone_times takes about 103 ms on 1000 zones (builder measurement), leaving under 50 ms of the 150 ms fast-evaluation target for the rest; check timing when evaluate.py is built"
+    },
+    {
+     "at": "2026-12-31 03:30",
+     "kind": "pass",
+     "text": "uv run pytest -q && uv run ruff check . && uv run ruff format --check . && uv run mypy"
+    }
+   ],
+   "start_total": 18.239337785522387,
+   "by": "builder"
   }
  },
  "issues": [
@@ -237,6 +263,13 @@
    "text": "Zone nodes can carry through traffic: connectors are two-way with huge capacity and assignment does not forbid passing through a zone",
    "minor": true,
    "open": true
+  },
+  {
+   "id": 10,
+   "task": "5.2",
+   "text": "zone_times takes about 103 ms on 1000 zones (builder measurement), leaving under 50 ms of the 150 ms fast-evaluation target for the rest; check timing when evaluate.py is built",
+   "minor": true,
+   "open": true
   }
  ],
  "approvals": {},
@@ -245,6 +278,7 @@
  "infra_row": 0,
  "pause_until": 0,
  "finished": [
+  true,
   true,
   true,
   true,
