@@ -1,0 +1,46 @@
+name: Checkpoint 2 run
+
+# Runs scripts/checkpoint-2.sh (20-generation pilot, evolution to 300 generations, comparison
+# and maps) on a GitHub runner, because it takes about 3 hours. The run folder is committed
+# back to the branch that started it, never to main.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [checkpoint-2-run]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evolve
+  cancel-in-progress: false
+
+jobs:
+  checkpoint-2:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: nproc
+      - name: Checkpoint 2 script
+        run: bash scripts/checkpoint-2.sh 2>&1 | tee checkpoint-2.log
+      - name: Commit the run folder to this branch
+        if: always()
+        run: |
+          mkdir -p runs/munich/seed-42
+          cp checkpoint-2.log runs/munich/seed-42/checkpoint-2.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898989+github-actions[bot]@users.noreply.github.com"
+          git add runs/munich/seed-42
+          git commit -m "Checkpoint 2 run results" || exit 0
+          git pull --rebase
+          git push
