@@ -256,8 +256,8 @@
   },
   "6": {
    "status": "todo",
-   "builder": 2,
-   "lead": 1,
+   "builder": 0,
+   "lead": 0,
    "fails": 3,
    "credits": 14.610504957877279,
    "log": [
@@ -295,6 +295,11 @@
      "at": "2026-12-31 07:12",
      "kind": "fail",
      "text": "Not passed: a PreToolUse hook blocked the lead's last command ('this command is not allowed'; it added DECISIONS D23-D25, ran ruff and mypy, then metro evaluate), so none of it ran and it was not retried. Code and tests exist (evaluate.py, tests/test_evaluate.py). Cause of earlier unrecorded sessions: full evaluation too slow for the time limits, and 20 orphaned pytest workers from an earlier attempt were loading the machine (now killed). Lead sped up road loading in roads.py (14 road tests pass); one full baseline then took 388 s, 4 iterations, fitness 18.46 min. Still to do: run METRO_SLOW=1 tests/test_evaluate.py (20 full runs, allow well over 9 min), metro evaluate, lint, D23-D25. The /tmp probe script /tmp/t.py may remain."
+    },
+    {
+     "at": "2026-12-31 11:12",
+     "kind": "hint",
+     "text": "Measured on this machine: Study loading is fast; one road loading takes about 1.1 s, and assign() needs well over 40 of them because Frank-Wolfe starts from scratch in each of the 4 mode-choice iterations. Fix: let assign() take starting flows. When car demand is averaged as dbar + (new - dbar)/k, the flows prev*(1-1/k) + all_or_nothing(new)/k are feasible for the averaged demand, so start from those. Keep the 1e-3 gap and every test tolerance. Then time one full evaluation before running the 20-network agreement test, and run that test in parallel processes with one maths thread each. It used 14.6 of its 20 credits, so do not re-explore: evaluate.py and its tests exist. DECISIONS D23-D25 still need adding."
     }
    ],
    "start_total": 38.461909696434496,

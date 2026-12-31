@@ -37,7 +37,7 @@ class Gate(unittest.TestCase):
                               env=self.env()).returncode
 
     def env(self):
-        return {**os.environ, "GATE_ROOT": str(self.root), "GATE_SESSIONS": str(self.sessions),
+        return {**os.environ, "GATE_ROOT": str(self.root), "GATE_SESSIONS": str(self.sessions), "GATE_MIN_FREE_GB": "0",
                 "PATH": f"{self.root}/bin:{os.environ['PATH']}"}
 
     def run_gate(self, *args):
@@ -117,10 +117,13 @@ class Gate(unittest.TestCase):
 
     def test_guard(self):
         ok = "python3 scripts/gate.py fail 1 --why 'too big'"
-        for cmd in ("ls", "cat status/gate.json; ls", "grep x status/gate.json | head"):
+        for cmd in ("ls", "cat status/gate.json; ls", "grep x status/gate.json | head",
+                    "rm -f /tmp/t.py", "rm -rf build dist", f"rm {self.root}/a", "rm x 2> /dev/null"):
             self.assertEqual(self.guard(command=cmd), 0, cmd)
         for cmd in ("sudo ls", "python3 scripts/gate.py approve 1 --owner-said yes", "echo 1 > status/gate.json",
-                    "scripts/gate.py retune --note x --owner-said ok", "rm -rf ~/x"):
+                    "scripts/gate.py retune --note x --owner-said ok", "rm -rf ~/x", "rm -rf /", "rm -rf /tmp", "rm a /home/x",
+                    "rm -r /tmp/../home", "rm -rf ../x", "rm -rf $HOME", "rm -rf /tmp/*", "cd a; rm /etc/x",
+                    "gate.py retry 1 --hint x --owner-said y"):
             self.assertEqual(self.guard(command=cmd), 2, cmd)
         for path, code in (("src/a.py", 0), ("/etc/x", 2), ("../x", 2), ("scripts/gate.py", 2),
                            ("tests/reference/a.py", 2)):
@@ -231,6 +234,18 @@ true
         self.run_gate("run")
         st = json.loads((self.root / "status/gate.json").read_text())
         self.assertEqual((st["tasks"]["1"]["status"], st["issues"][0]["open"]), ("done", False))
+
+    def test_retry_and_sweep(self):
+        for by in ("builder", "builder", "lead"):
+            self.ok("start", "1", "--by", by)
+            self.ok("fail", "1", "--why", "x")
+        self.ok("retry", "1", "--hint", "reuse the last answer", "--owner-said", "go ahead")
+        self.fake_kiro('echo "$@" > prompt; setsid sleep 987 > /dev/null 2>&1 & echo $! > pid; sleep 0.5')
+        self.run_gate("run")
+        self.assertIn("reuse the last answer", (self.root / "prompt").read_text())
+        self.assertFalse(Path("/proc", (self.root / "pid").read_text().strip()).exists())
+        self.spend(21)
+        self.ok("start", "1", "--by", "builder")
 
     def test_unattended_needs_a_finished_check(self):
         self.stage1()

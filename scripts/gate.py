@@ -6,6 +6,7 @@ The owner runs these in a terminal (agents are blocked from them):
   gate.py run --unattended "the owner's words"   same, but approves checkpoints 1 and 2 itself when nothing blocks
   gate.py approve STAGE --owner-said "..."    approve one checkpoint
   gate.py budget STAGE N --owner-said "..."   change a stage's spending ceiling
+  gate.py retry TASK --hint "..." --owner-said "..."   new attempts for a task that ran out, same credit cap
   gate.py retune --note "..." --owner-said "..."   second and later retunes in a stage
 
 The lead runs these:
@@ -37,14 +38,16 @@ import json
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 ROOT = Path(os.environ.get("GATE_ROOT", Path(__file__).resolve().parent.parent))
-TASKS = ROOT / ".kiro/specs/metro-evolver/tasks.md"
+TASKS = next(iter(sorted(ROOT.glob(".kiro/specs/*/tasks.md"))), ROOT / ".kiro/specs/missing/tasks.md")
 STATE = ROOT / "status/gate.json"
 STATUS = ROOT / "STATUS.md"
 
@@ -65,18 +68,29 @@ WINDOW, MIN_FIRST_PASS = 3, 2   # of the last 3 finished builder tasks, 2 must p
 PAUSE_MIN = 10           # minutes, multiplied by the number of infra errors in a row
 
 OUTAGE = re.compile(r"rate limit|throttl|network error|ClientNetworkError|SignInRequired", re.I)
-OWNER_ONLY = re.compile(r"gate\.py\W+(approve|budget|run)\b|gate\.py\W.*--owner-said", re.S)
+OWNER_ONLY = re.compile(r"gate\.py\W+(approve|budget|run|retry)\b|gate\.py\W.*--owner-said", re.S)
 GATE_CMD = re.compile(r"(python3? )?(\./)?scripts/gate\.py (status|pass|fail|infra|issue)\b[^;&|`$<>\n]*")
 DANGER = re.compile(r"\bsudo\b|git push.*(--force|\s-f\b)|git reset --hard|git clean|gh repo (create|delete)"
-                    r"|\bkiro-cli\b|rm -\w* +(/|~|\$HOME|\.\.)")
+                    r"|\bkiro-cli\b|\brm\s(?:[^;&|\n]*\s)?['\"]?(?:/(?!tmp/[\w.-]|dev/null|" + re.escape(str(ROOT).lstrip("/"))
+                    + r"/[\w.-])|~|\$|\S*\.\.(?:/|\s|$))")
 AGENT_COMMIT = re.compile(r"(?:^|[;&|(]\s*)git\s+(?:-\S+\s+(?:\S+\s+)?)?(commit|push)\b")
 STATE_WRITE = re.compile(r">\s*\S*gate\.json|\b(sed\s+-\w*i|tee|rm|mv|cp|truncate|dd|git (checkout|restore)|open)\b[^;&|\n]*gate\.json")
 MAX_FILE = 20_000_000    # bytes; larger files are never committed
 SECRET_NAME = re.compile(r"(^|/)(\.env(\.(?!example$)[^/]*)?|id_(rsa|ed25519)|credentials\.json|[^/]*\.(pem|key))$")
 SECRET_TEXT = r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY"
-PROTECTED = (".git/", "status/", "STATUS.md", "scripts/gate.py", "scripts/test_gate.py", ".kiro/agents/", ".kiro/steering/")
+PROTECTED = (".git/", "status/", "STATUS.md", "scripts/gate.py", "scripts/test_gate.py", ".kiro/agents/", ".kiro/steering/", ".kiro/limits.json")
 
 UNATTENDED_STAGES = (1, 2)   # an unattended run never approves any other checkpoint
+MIN_FREE_GB = float(os.environ.get("GATE_MIN_FREE_GB", 5))   # `run` waits until the disk has this much free
+
+# Another project can set its own limits in .kiro/limits.json, for example {"HARD_STOP": 95, "CEILING": {"1": 50}}
+if (_limits := ROOT / ".kiro/limits.json").exists():
+    _l = json.loads(_limits.read_text())
+    HARD_STOP = _l.get("HARD_STOP", HARD_STOP)
+    CEILING = {int(k): v for k, v in _l.get("CEILING", CEILING).items()}
+    TASK_CREDITS = _l.get("TASK_CREDITS", TASK_CREDITS)
+    UNATTENDED_STAGES = tuple(_l.get("UNATTENDED_STAGES", UNATTENDED_STAGES))
+
 UNATTENDED = "(unattended, report not read by the owner) "
 
 LINE = re.compile(r"^\s*- \[[ x]\] (\d+(?:\.\d+)?)\.? (.*)")
@@ -236,7 +250,7 @@ def act(a, st, tasks):
     need(t is None or t in tasks, f"unknown task {t} (use a subtask id such as 2.1 where there is one)")
     stage = getattr(a, "stage", None)
     need(stage is None or stage in {v["stage"] for v in tasks.values()} - {0}, f"unknown stage {stage}")
-    for field in ("why", "note", "evidence", "owner_said", "text"):
+    for field in ("hint", "why", "note", "evidence", "owner_said", "text"):
         value = getattr(a, field, None)
         need(value is None or value.strip(), f"{field} must not be empty")
     if a.cmd == "start":
@@ -314,6 +328,11 @@ def act(a, st, tasks):
         need(st["active"] is None, "a task is running: finish it before changing the budget")
         need(a.credits <= max(CEILING.values()), f"the most a stage can have is {max(CEILING.values())}")
         st["budgets"][str(a.stage)] = {"credits": a.credits, "owner_said": a.owner_said}
+    elif a.cmd == "retry":
+        r = rec(st, t)
+        need(r["status"] == "todo", f"task {t} is {r['status']}")
+        r.update(builder=0, lead=0)
+        log(r, "hint", a.hint)
     elif a.cmd == "ready":
         need(str(a.stage) in st["approvals"], f"checkpoint {a.stage} is not approved")
         need(not blocking(st), "there are open blocking issues")
@@ -383,19 +402,39 @@ def brief(st, tasks, t=None, stage=None) -> str:
     issues = [f"- {i['id']} {'minor' if i['minor'] else 'BLOCKING'}, task {i['task']}: {i['text']}"
               for i in st["issues"] if i["open"] and (stage or i["task"] == t)]
     fails = [f"- {e['text']}" for e in rec(st, t)["log"] if e["kind"] == "fail"] if t else []
+    hints = [f"- {e['text']}" for e in rec(st, t)["log"] if e["kind"] == "hint"] if t else []
     return "\n".join([
         "", "Everything below is current, so do not look it up again.", "", block.strip(), "",
-        "Open issues:", *(issues or ["none"]), "Earlier failures:", *(fails or ["none"]), "",
+        "Open issues:", *(issues or ["none"]), "Earlier failures:", *(fails or ["none"]),
+        *(["Follow this advice from the owner's review:", *hints] if hints else []), "",
         f"Spec folder: {TASKS.parent.relative_to(ROOT)} (requirements.md, design.md). Lines in design.md:", *heads])
+
+
+def sweep(mark: str) -> None:
+    """Stop programs a finished session left running, such as test workers. Only its own carry the mark."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        left = 0
+        for d in Path("/proc").glob("[0-9]*"):
+            try:
+                if f"GATE_SESSION={mark}".encode() in (d / "environ").read_bytes().split(b"\0"):
+                    os.kill(int(d.name), sig)
+                    left += 1
+            except OSError:
+                pass
+        if not left:
+            return
+        time.sleep(3)
 
 
 def session(prompt: str, name: str) -> str:
     """Run one lead session and return 'ok', 'outage' or 'died'."""
     LOGS.mkdir(parents=True, exist_ok=True)
     log_file = LOGS / f"{time.strftime('%m%d-%H%M%S')}-{name}.jsonl"
+    mark = uuid.uuid4().hex
     with open(log_file, "w") as f:
         p = subprocess.Popen(LEAD + [prompt], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=f,
-                             stderr=subprocess.STDOUT, start_new_session=True)
+                             stderr=subprocess.STDOUT, start_new_session=True,
+                             env={**os.environ, "GATE_SESSION": mark})
         try:
             p.wait(SESSION_MIN * 60)
         except BaseException as e:
@@ -403,6 +442,8 @@ def session(prompt: str, name: str) -> str:
             p.wait()
             if not isinstance(e, subprocess.TimeoutExpired):
                 raise
+        finally:
+            sweep(mark)
     lines = log_file.read_text().splitlines()
     ended = any('"type":"runFinished"' in x and '"status":"success"' in x for x in lines[-5:])
     if ended:
@@ -467,6 +508,10 @@ def run(unattended=None) -> int:
             if main([kind, st["active"], "--why", "the session ended without recording a result"]):
                 return 1
             continue
+        if shutil.disk_usage(ROOT).free < MIN_FREE_GB * 1e9:
+            print(f"{time.strftime('%H:%M')} waiting: the disk has less than {MIN_FREE_GB:g} GB free", flush=True)
+            while shutil.disk_usage(ROOT).free < MIN_FREE_GB * 1e9:
+                time.sleep(30)
         if reopen(st):
             save(st, tasks)
         if message.startswith("Task "):
@@ -617,6 +662,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("close")
     p.add_argument("id", type=int)
     p.add_argument("--evidence", required=True)
+    p = sub.add_parser("retry")
+    p.add_argument("task")
+    p.add_argument("--hint", required=True)
+    p.add_argument("--owner-said", required=True)
     p = sub.add_parser("retune")
     p.add_argument("--note", required=True)
     p.add_argument("--owner-said", default=None)
