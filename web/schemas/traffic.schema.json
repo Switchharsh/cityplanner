@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "traffic.schema.json",
+  "title": "Metro Evolver road traffic",
+  "description": "Peak-hour road load for the traffic toggle. Roads are the snapshot's road links without zone connectors, both directions merged into one segment. Loaded on demand, not in the first view.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "sample", "congested_above", "roads", "networks"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "sample": {"type": "boolean"},
+    "congested_above": {"const": 1, "description": "volume/capacity above this counts as congested"},
+    "roads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["class", "path"],
+        "properties": {
+          "class": {"type": "string", "description": "OSM highway class"},
+          "path": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"type": "number", "minimum": -180, "maximum": 180},
+                {"type": "number", "minimum": -90, "maximum": 90}
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    },
+    "networks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline", "real", "champion"],
+      "properties": {
+        "baseline": {"$ref": "#/$defs/load"},
+        "real": {"$ref": "#/$defs/load"},
+        "champion": {"$ref": "#/$defs/load"}
+      }
+    }
+  },
+  "$defs": {
+    "load": {
+      "description": "null when no link flows are available for this network",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["vc"],
+          "properties": {
+            "vc": {
+              "type": "array",
+              "items": {"type": "number", "minimum": 0},
+              "description": "volume/capacity per road, same order and length as roads; the larger of the two directions, 2 decimals"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

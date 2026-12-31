@@ -2,6 +2,10 @@
 
 This module wires the data to `metro.evolve`, which itself never sees the data. The budget and
 line limit come from the real U-Bahn lines here, as numbers only.
+
+Without `--run-dir` the run folder, seed and time limit come from `config/run.yaml`, which names
+the one active run folder (design section 10, requirement 8.7). With `--run-dir` only `--seed`
+and `--max-minutes` apply (seed 42 and no time limit by default).
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import time
 from collections.abc import Sequence
@@ -19,10 +24,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import yaml
 
 from metro import snapshot
 from metro.evaluate import Evaluator, FloatArray, Study
-from metro.evolve import EvolveConfig, run
+from metro.evolve import STATE_FILE, EvolveConfig, load_state, run
 from metro.genome import CityInputs, Network
 from metro.snapshot import load_config, param
 
@@ -31,6 +37,8 @@ BASELINE_FILE = "baseline_car.npy"
 BASELINE_META = "baseline_car.json"
 DEFAULT_POPULATION = EvolveConfig(seed=0).population
 DEFAULT_ELITES = EvolveConfig(seed=0).elites
+RUN_CONFIG = "config/run.yaml"
+HASH_KEYS = ("config_hash", "snapshot_hash")
 
 _WORKER: dict[str, Evaluator] = {}
 
@@ -82,13 +90,70 @@ def city_inputs(study: Study, config: dict[str, Any]) -> CityInputs:
     )
 
 
+def load_run_config(path: Path) -> dict[str, Any]:
+    """Read `config/run.yaml`: `active_run` (relative folder), `seed` and `max_minutes`."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected a mapping")
+    active, seed, minutes = data.get("active_run"), data.get("seed"), data.get("max_minutes")
+    if not isinstance(active, str) or not active.strip() or Path(active).is_absolute():
+        raise ValueError(
+            f"{path}: active_run must be a relative folder such as runs/munich/seed-42"
+        )
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise ValueError(f"{path}: seed must be an integer")
+    if minutes is not None and (
+        isinstance(minutes, bool) or not isinstance(minutes, int | float) or minutes <= 0
+    ):
+        raise ValueError(f"{path}: max_minutes must be a positive number or absent")
+    return {
+        "active_run": active,
+        "seed": seed,
+        "max_minutes": None if minutes is None else float(minutes),
+    }
+
+
+def replaced_run(run_dir: Path, hashes: dict[str, str]) -> str | None:
+    """A refusal message if `run_dir` holds a run made for other configuration or snapshot."""
+    if not (run_dir / STATE_FILE).exists():
+        return None
+    state = load_state(run_dir)
+    changed = [k for k in HASH_KEYS if state.get(k) != hashes[k]]
+    if not changed:
+        return None
+    return (
+        f"REFUSED: {run_dir} was made for a different {' and '.join(changed)}. "
+        f"That run is replaced: it stays in git for reference but is never resumed or exported. "
+        f"Set a new active_run folder in {RUN_CONFIG} and start again."
+    )
+
+
+def _positive(text: str) -> float:
+    value = float(text)
+    if not value > 0:
+        raise argparse.ArgumentTypeError("must be a positive number of minutes")
+    return value
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="metro evolve", description="Evolve a metro for Munich.")
-    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--seed", type=int, default=None, help=f"default from {RUN_CONFIG}, else 42")
     p.add_argument("--generations", type=int, default=300)
     p.add_argument("--workers", type=int, default=os.cpu_count() or 1)
-    p.add_argument("--run-dir", type=Path, default=None, help="default runs/munich/seed-{seed}")
+    p.add_argument(
+        "--run-dir",
+        type=Path,
+        default=None,
+        help=f"default active_run from {RUN_CONFIG}, else runs/munich/seed-{{seed}}",
+    )
     p.add_argument("--population", type=int, default=DEFAULT_POPULATION)
+    p.add_argument(
+        "--max-minutes",
+        type=_positive,
+        default=None,
+        help="stop at the first generation boundary after this many minutes; without "
+        f"--run-dir the default is max_minutes from {RUN_CONFIG}, otherwise no limit",
+    )
     return p
 
 
@@ -102,15 +167,39 @@ def evolve_config(seed: int, population: int) -> EvolveConfig:
 
 def run_default(argv: Sequence[str] | None = None) -> int:
     """`metro evolve`. Returns an exit code."""
+    start_clock = time.monotonic()
     args = _parser().parse_args(list(argv) if argv is not None else None)
     root = snapshot.CONFIG_PATH.parent.parent
-    run_dir: Path = args.run_dir or root / "runs" / "munich" / f"seed-{args.seed}"
+    run_cfg_path = root / RUN_CONFIG
+    run_cfg = load_run_config(run_cfg_path) if run_cfg_path.exists() else None
+    seed: int = args.seed if args.seed is not None else (run_cfg["seed"] if run_cfg else 42)
+    run_dir: Path
+    max_minutes: float | None = args.max_minutes
+    if args.run_dir is not None:
+        run_dir = args.run_dir
+    elif run_cfg is not None:
+        if seed != run_cfg["seed"]:
+            print(
+                f"REFUSED: --seed {seed} differs from seed {run_cfg['seed']} in {RUN_CONFIG}. "
+                "Pass --run-dir for another seed.",
+                file=sys.stderr,
+            )
+            return 1
+        run_dir = root / run_cfg["active_run"]
+        if max_minutes is None:
+            max_minutes = run_cfg["max_minutes"]
+    else:
+        run_dir = root / "runs" / "munich" / f"seed-{seed}"
+    deadline = None if max_minutes is None else start_clock + 60.0 * max_minutes
     snap_path = root / "data/munich/snapshot.json"
     rail_path = root / "data/munich/rail.json"
     hashes = {
         "config_hash": _sha256(snapshot.CONFIG_PATH),
         "snapshot_hash": _sha256(snap_path),
     }
+    if (refusal := replaced_run(run_dir, hashes)) is not None:
+        print(refusal, file=sys.stderr)  # before the baseline, which would overwrite its cache
+        return 1
     start = time.perf_counter()
     config = load_config(snapshot.CONFIG_PATH)
     study = Study.load(snap_path, rail_path, config)
@@ -147,8 +236,10 @@ def run_default(argv: Sequence[str] | None = None) -> int:
             fitness=fitness,
             run_dir=run_dir,
             generations=args.generations,
-            config=evolve_config(args.seed, args.population),
-            **hashes,
+            config=evolve_config(seed, args.population),
+            config_hash=hashes["config_hash"],
+            snapshot_hash=hashes["snapshot_hash"],
+            deadline=deadline,
         )
     done = time.perf_counter()
     champion = state["champion"]
@@ -158,6 +249,9 @@ def run_default(argv: Sequence[str] | None = None) -> int:
                 "run_dir": str(run_dir),
                 "generation": state["generation"],
                 "finished": state["finished"],
+                "stopped_by_time": (
+                    not state["finished"] and int(state["generation"]) < args.generations
+                ),
                 "champion_fitness": None if champion is None else champion["fitness"],
                 "budget": budget,
                 "max_lines": max_lines,

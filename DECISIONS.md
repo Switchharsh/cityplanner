@@ -173,6 +173,20 @@ Numbered D1, D2, ... Numbers are never reused.
 - The station cost case keeps the main fast fitness and recomputes both costs; the champion wins only if its fitness is lower and its cost is within the changed budget.
 - Overlaps use candidate positions; track is straight segments between stops, each stop pair counted once. The champion is the newest `champions/gen-*.json`. Ties count as a loss; overlap equal to the 95th percentile does not count as "Rediscovered".
 
+## D30. Website data format (task 10)
+
+- The website team's schemas in `../metro-web` were not available. The owner asked for the format to be designed here: `web/schemas/` holds JSON Schema (draft 2020-12) for summary, networks, timeline, city and traffic. Every file has `schema_version` and `sample`.
+- `jsonschema` is a dev dependency only. It is imported inside `metro.export.validate_dir`, which runs in tests, in CI and at the end of `metro export`.
+- The snapshot has no park layer, so `city.geojson` lists `missing_layers: ["park"]`. Congested length counts directed links with volume over capacity, excluding connectors.
+- Full results for the baseline, real network and champion are cached in `run_dir/full_results.npz`, keyed by hashes and lines.
+
+## D31. Nightly evolution (task 11)
+
+- Evolution stops at the first generation boundary after `max_minutes`, counted from the start of `metro evolve` (baseline included); no time is stored, so results do not depend on it.
+- `config/run.yaml` names the one active run folder. A folder whose state has another config or snapshot hash is refused before the baseline runs, and stays in git, never resumed or exported.
+- `evolve.yml` validates inputs with `metro validate` and results with `metro export`; if export fails nothing is committed. Scheduled runs need `gate.py ready 2`; manual runs with `commit: false` upload an artifact instead.
+- `baseline_car.npy` (7.1 MB) is committed with the run folder so later runs skip the baseline.
+
 ## Later
 
 - Nothing recorded yet.

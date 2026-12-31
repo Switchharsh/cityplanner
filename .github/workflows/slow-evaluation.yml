@@ -2,11 +2,20 @@ name: Slow evaluation
 
 # Task 6 checks that are too long for an agent session: the 20-network
 # fast/full agreement test and `metro evaluate`. Results are uploaded as an artifact.
+# A push starts it only when the evaluation model, its configuration or its test changes.
 
 on:
   workflow_dispatch:
   push:
     branches: ["task-6-*"]
+    paths:
+      - "src/metro/evaluate.py"
+      - "src/metro/rail.py"
+      - "src/metro/roads.py"
+      - "src/metro/modes.py"
+      - "src/metro/demand.py"
+      - "config/munich.yaml"
+      - "tests/test_evaluate.py"
 
 permissions:
   contents: read

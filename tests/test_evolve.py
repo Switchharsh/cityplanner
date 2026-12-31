@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -145,7 +146,7 @@ def test_fitness_is_called_once_per_generation_with_new_networks(tmp_path: Path)
 
 def test_baseline_car_times_are_cached_per_hashes(tmp_path: Path) -> None:
     from types import SimpleNamespace
-    from typing import Any, cast
+    from typing import cast
 
     from metro.pipeline import baseline_car
 
@@ -162,3 +163,101 @@ def test_baseline_car_times_are_cached_per_hashes(tmp_path: Path) -> None:
     c = baseline_car(ev, tmp_path, {"config_hash": "c2", "snapshot_hash": "s"})
     assert len(runs) == 2 and float(c[0, 0]) == 2.0
     assert not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob(".*.tmp"))
+
+
+def _run_with(tmp: Path, generations: int, **kw: Any) -> dict[str, Any]:
+    cfg = EvolveConfig(seed=4, population=12, elites=2, tournament=2)
+    return run(
+        CITY,
+        budget=BUDGET,
+        max_lines=MAX_LINES,
+        cost=_cost,
+        fitness=lambda nets: [_cost(n) for n in nets],
+        run_dir=tmp,
+        generations=generations,
+        config=cfg,
+        config_hash="c",
+        snapshot_hash="s",
+        **kw,
+    )
+
+
+class _FakeClock:
+    """Advances one second per reading."""
+
+    def __init__(self) -> None:
+        self.now = -1.0
+
+    def __call__(self) -> float:
+        self.now += 1.0
+        return self.now
+
+
+def _files(run_dir: Path) -> dict[str, str]:
+    return {
+        str(p.relative_to(run_dir)): p.read_text(encoding="utf-8")
+        for p in sorted(run_dir.rglob("*"))
+        if p.is_file()
+    }
+
+
+def test_deadline_stops_at_a_generation_boundary_and_resume_equals_whole(tmp_path: Path) -> None:
+    whole = _run_with(tmp_path / "whole", 9)
+    # The clock reads 0, 1, 2, 3 before generations 1 to 4; the deadline 3 stops before 4.
+    part = _run_with(tmp_path / "parts", 9, deadline=3.0, clock=_FakeClock())
+    assert part["generation"] == 3 and part["finished"] is False
+    assert part == _run_with(tmp_path / "short", 3)  # the same as a run told to stop at 3
+    assert _files(tmp_path / "parts") == _files(tmp_path / "short")
+    resumed = _run_with(tmp_path / "parts", 9, deadline=1e9, clock=_FakeClock())
+    assert resumed == whole
+    assert _files(tmp_path / "parts") == _files(tmp_path / "whole")
+
+
+def test_passed_deadline_runs_no_generation(tmp_path: Path) -> None:
+    fresh = _run_with(tmp_path / "a", 5, deadline=0.0, clock=lambda: 0.0)
+    assert fresh["generation"] == 0  # generation 0 is still made and saved
+    again = _run_with(tmp_path / "a", 5, deadline=0.0, clock=lambda: 0.0)
+    assert again == fresh == load_state(tmp_path / "a")
+
+
+def test_committed_run_config_names_one_active_folder() -> None:
+    from metro.pipeline import RUN_CONFIG, load_run_config
+    from metro.snapshot import CONFIG_PATH
+
+    cfg = load_run_config(CONFIG_PATH.parent.parent / RUN_CONFIG)
+    assert cfg["active_run"].startswith("runs/")
+    assert isinstance(cfg["seed"], int)
+    assert cfg["max_minutes"] == 60.0
+
+
+def test_run_config_rejects_bad_values(tmp_path: Path) -> None:
+    import pytest
+
+    from metro.pipeline import load_run_config
+
+    path = tmp_path / "run.yaml"
+    for text in (
+        "seed: 1\n",
+        "active_run: /abs\nseed: 1\n",
+        "active_run: runs/x\nseed: one\n",
+        "active_run: runs/x\nseed: 1\nmax_minutes: 0\n",
+    ):
+        path.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError):
+            load_run_config(path)
+    path.write_text("active_run: runs/x\nseed: 1\n", encoding="utf-8")
+    assert load_run_config(path)["max_minutes"] is None
+
+
+def test_evolve_refuses_a_replaced_run_folder(tmp_path: Path, capsys: Any) -> None:
+    """Requirement 8.7: a folder made for other config or snapshot is never resumed."""
+    from metro.pipeline import BASELINE_FILE, run_default
+
+    _run_with(tmp_path, 1)  # state.json with config_hash "c" and snapshot_hash "s"
+    before = _files(tmp_path)
+    assert run_default(["--run-dir", str(tmp_path), "--workers", "1"]) == 1
+    err = capsys.readouterr().err
+    assert "config_hash and snapshot_hash" in err
+    assert "new active_run" in err and "config/run.yaml" in err
+    assert _files(tmp_path) == before  # nothing written, no baseline run
+    assert not (tmp_path / BASELINE_FILE).exists()

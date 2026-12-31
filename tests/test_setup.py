@@ -22,7 +22,7 @@ def test_config_parses_and_every_parameter_has_value_and_status() -> None:
         assert entry["status"] == "assumption", name
 
 
-DONE = ("fetch", "build", "validate", "evaluate", "evolve", "compare")
+DONE = ("fetch", "build", "validate", "evaluate", "evolve", "compare", "export")
 STUB_COMMANDS = tuple(c for c in COMMANDS if c not in DONE)
 
 

@@ -16,6 +16,7 @@ import json
 import os
 import statistics
 import tempfile
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -216,11 +217,18 @@ def run(
     config: EvolveConfig,
     config_hash: str,
     snapshot_hash: str,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
     """Evolve until the state reaches `generations` or the run is finished. Returns the state.
 
     Resumes from `run_dir/state.json` if it exists; refuses (ValueError) if the configuration
     hash, snapshot hash, evolution settings, budget or line limit differ.
+
+    With `deadline` (a `clock()` value, by default `time.monotonic`), no new generation starts
+    once `clock() >= deadline`. The check sits only between generations, so the saved state is
+    always a complete generation and resuming gives the same result as an uninterrupted run.
+    No time is stored in the state or history.
     """
     config.check()
     run_dir = Path(run_dir)
@@ -273,6 +281,8 @@ def run(
         _write_atomic(run_dir / STATE_FILE, _dump(state))
 
     while int(state["generation"]) < generations and not state["finished"]:
+        if deadline is not None and clock() >= deadline:
+            break
         state = _step(state, city, budget, max_lines, cost, fitness, check, cache, config, run_dir)
     return state
 

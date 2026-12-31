@@ -1,7 +1,7 @@
 """Command-line entry point for the metro evolver.
 
-`fetch`, `build`, `validate`, `evaluate`, `evolve` and `compare` are implemented.
-Other subcommands are placeholders.
+`fetch`, `build`, `validate`, `evaluate`, `evolve`, `compare` and
+`export` are implemented.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from metro import compare, evaluate, fetch, pipeline, snapshot, validate
+from metro import compare, evaluate, export, fetch, pipeline, snapshot, validate
 
 COMMANDS: tuple[str, ...] = (
     "fetch",
@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="metro", description="Metro Evolver")
     subparsers = parser.add_subparsers(dest="command", required=True)
     for name in COMMANDS:
-        subparsers.add_parser(name, help=name, add_help=name not in ("evolve", "compare"))
+        subparsers.add_parser(name, help=name, add_help=name not in ("evolve", "compare", "export"))
     return parser
 
 
@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
         return pipeline.run_default(rest)  # evolve parses its own options
     if args.command == "compare":
         return compare.run_default(rest)
+    if args.command == "export":
+        return export.run_default(rest)
     if rest:
         parser.error(f"unrecognized arguments: {' '.join(rest)}")
     if args.command == "fetch":

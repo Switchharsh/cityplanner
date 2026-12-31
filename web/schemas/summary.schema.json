@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "summary.schema.json",
+  "title": "Metro Evolver summary",
+  "description": "Run identity, headline and comparison figures. Written by `metro export` from the run directory and comparison.json. First-view file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "sample", "generated_at", "city", "run", "headline", "comparison", "notes"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "sample": {"type": "boolean", "description": "true only for hand-made sample data; exported data is false"},
+    "generated_at": {"type": "string", "format": "date-time", "description": "UTC time of the export"},
+    "city": {"type": "string", "minLength": 1},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "seed", "generation", "champion_generation", "finished", "config_hash", "snapshot_hash"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "description": "run folder, e.g. munich/seed-42"},
+        "seed": {"type": "integer"},
+        "generation": {"type": "integer", "minimum": 0, "description": "generations completed"},
+        "champion_generation": {"type": "integer", "minimum": 0, "description": "generation of the current champion"},
+        "finished": {"type": "boolean"},
+        "config_hash": {"$ref": "#/$defs/sha256"},
+        "snapshot_hash": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "headline": {
+      "description": "From comparison.json; null when there is no usable comparison",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text", "rediscovered", "beat"],
+          "properties": {
+            "text": {"type": "string", "minLength": 1},
+            "rediscovered": {"type": "boolean", "description": "station overlap above the chance 95th percentile"},
+            "beat": {"type": "boolean", "description": "champion wins the full evaluation and at least 80% of sensitivity cases"}
+          }
+        }
+      ]
+    },
+    "comparison": {
+      "description": "From comparison.json; null when it is missing, stale or for another champion (see notes)",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["champion_generation", "champion_hash", "champion_wins_full", "budget", "max_lines", "overlap", "chance", "sensitivity", "station_radius_m", "track_radius_m"],
+          "properties": {
+            "champion_generation": {"type": "integer", "minimum": 0},
+            "champion_hash": {"$ref": "#/$defs/sha256"},
+            "champion_wins_full": {"type": "boolean"},
+            "budget": {"type": "number", "minimum": 0, "description": "cost of the real U-Bahn, cost units"},
+            "max_lines": {"type": "integer", "minimum": 1, "maximum": 8},
+            "station_radius_m": {"type": "number", "exclusiveMinimum": 0},
+            "track_radius_m": {"type": "number", "exclusiveMinimum": 0},
+            "overlap": {"$ref": "#/$defs/overlap"},
+            "chance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["networks", "seed", "real_stations_matched", "evolved_stations_matched", "evolved_track_near_real"],
+              "properties": {
+                "networks": {"type": "integer", "minimum": 1},
+                "seed": {"type": "integer"},
+                "real_stations_matched": {"$ref": "#/$defs/spread"},
+                "evolved_stations_matched": {"$ref": "#/$defs/spread"},
+                "evolved_track_near_real": {"$ref": "#/$defs/spread"}
+              }
+            },
+            "sensitivity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["champion_win_share", "ranking_changes", "cases"],
+              "properties": {
+                "champion_win_share": {"$ref": "#/$defs/share"},
+                "ranking_changes": {"type": "integer", "minimum": 0},
+                "cases": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["case", "factor", "champion_wins"],
+                    "properties": {
+                      "case": {"type": "string"},
+                      "factor": {"type": "number", "exclusiveMinimum": 0},
+                      "champion_wins": {"type": "boolean"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Plain-language warnings about missing or stale inputs; empty when all is well"
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "share": {"type": "number", "minimum": 0, "maximum": 1},
+    "overlap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["real_stations_matched", "evolved_stations_matched", "evolved_track_near_real"],
+      "properties": {
+        "real_stations_matched": {"$ref": "#/$defs/share", "description": "share of real stations with an evolved station within 750 m"},
+        "evolved_stations_matched": {"$ref": "#/$defs/share", "description": "share of evolved stations with a real station within 750 m"},
+        "evolved_track_near_real": {"$ref": "#/$defs/share", "description": "share of evolved track length within 500 m of real track"}
+      }
+    },
+    "spread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["median", "p5", "p95"],
+      "properties": {
+        "median": {"$ref": "#/$defs/share"},
+        "p5": {"$ref": "#/$defs/share"},
+        "p95": {"$ref": "#/$defs/share"}
+      }
+    }
+  }
+}
