@@ -13,6 +13,9 @@ file covers a whole country, so it is downloaded once into `data/raw/kontur/` an
 Optional `paths` in the city file (relative to the repository) set the evaluation report
 (default runs/<city>/evaluation.json), the export folder (default web/public/data/<city>)
 and the run config of `metro evolve` (default none: runs/<city>/seed-<seed>).
+Optional `build` keys (default: off): `road_simplify_m` thins the stored road link geometry
+(display only; link lengths are measured before) so that a large city's data stays under the
+20 MB limit; `line_station_merge_m` joins stops of one name on one line within that distance.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 HDX_PACKAGE_API = "https://data.humdata.org/api/3/action/package_show?id="
 KONTUR_RAW_DIR = Path("data") / "raw" / "kontur"
 PATH_KEYS = ("evaluation_report", "web_data", "run_config")
+BUILD_KEYS = ("road_simplify_m", "line_station_merge_m")
 
 
 class CityError(ValueError):
@@ -44,10 +48,15 @@ class CityError(ValueError):
 
 @dataclass(frozen=True)
 class RailFilter:
-    """Route relations of one rail system: an Overpass selector and the line refs kept."""
+    """Route relations of one rail system: an Overpass selector and the line refs kept.
+
+    `station_networks` (optional, U-Bahn only) is a regex on the `network` tag of the
+    station=subway nodes that the fetch step's study-area check uses (default: all of them).
+    """
 
     relations: str
     refs: tuple[str, ...]
+    station_networks: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +76,10 @@ class City:
     web_data: Path  # default output folder of `metro export`
     run_config: Path | None  # active run, seed and time limit of `metro evolve`, if any
     root: Path = ROOT
+    # Douglas-Peucker tolerance in metres for stored road link geometry; None keeps every node.
+    road_simplify_m: float | None = None
+    # Stops of one name on one line within this many metres are one station; None: off.
+    line_station_merge_m: float | None = None
 
     @property
     def city_path(self) -> Path:
@@ -119,6 +132,7 @@ class City:
             subway_relations=self.subway.relations,
             sbahn_relations=self.sbahn.relations,
             stop_networks=self.stop_networks,
+            subway_station_networks=self.subway.station_networks,
         )
 
     def rail_sources(self) -> tuple[tuple[str, tuple[str, ...]], tuple[str, tuple[str, ...]]]:
@@ -143,6 +157,15 @@ def _text(value: Any, key: str, path: Path) -> str:
     return value
 
 
+def _positive(value: Any, key: str, path: Path) -> float | None:
+    """An optional positive number; None when missing."""
+    if value is None:
+        return None
+    if not isinstance(value, int | float) or isinstance(value, bool) or not value > 0:
+        raise CityError(f"{path}: {key} must be a positive number")
+    return float(value)
+
+
 def _rail(value: Any, key: str, path: Path) -> RailFilter:
     doc = _mapping(value, key, path)
     refs = doc.get("refs")
@@ -150,7 +173,14 @@ def _rail(value: Any, key: str, path: Path) -> RailFilter:
         raise CityError(f"{path}: {key}.refs must be a non-empty list of strings")
     if len(set(refs)) != len(refs):
         raise CityError(f"{path}: {key}.refs has duplicates")
-    return RailFilter(_text(doc.get("relations"), f"{key}.relations", path), tuple(refs))
+    networks = doc.get("station_networks")
+    if networks is not None:
+        networks = _text(networks, f"{key}.station_networks", path)
+        try:
+            re.compile(networks)
+        except re.error as exc:
+            raise CityError(f"{path}: {key}.station_networks: {exc}") from exc
+    return RailFilter(_text(doc.get("relations"), f"{key}.relations", path), tuple(refs), networks)
 
 
 def load_city(name: str, root: Path = ROOT) -> City:
@@ -186,6 +216,12 @@ def load_city(name: str, root: Path = ROOT) -> City:
         if key not in PATH_KEYS:
             raise CityError(f"{path}: unknown key paths.{key}")
     run_config = paths.get("run_config")
+    build = _mapping(doc.get("build", {}), "build", path)
+    for key in build:
+        if key not in BUILD_KEYS:
+            raise CityError(f"{path}: unknown key build.{key}")
+    simplify = _positive(build.get("road_simplify_m"), "build.road_simplify_m", path)
+    line_merge = _positive(build.get("line_station_merge_m"), "build.line_station_merge_m", path)
     city = City(
         name=name,
         display_name=_text(doc.get("display_name"), "display_name", path),
@@ -210,6 +246,8 @@ def load_city(name: str, root: Path = ROOT) -> City:
         if run_config is None
         else root / _text(run_config, "paths.run_config", path),
         root=root,
+        road_simplify_m=simplify,
+        line_station_merge_m=line_merge,
     )
     _check_parameter_file(city)
     return city

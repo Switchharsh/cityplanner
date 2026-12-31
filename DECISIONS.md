@@ -217,6 +217,17 @@ Numbered D1, D2, ... Numbers are never reused.
 - `scripts/checkpoint-4.sh`: batch runs go to `runs/<city>/gpu-seed-N`; the pilot is seed 1's first 20 generations. The published champion is the seed with the lowest CPU full fitness in `comparison.json` (ties go to the lower seed). `runs/<city>/seeds.json` holds min, median and max and the overlap per seed; `summary.seeds` is optional.
 - Berlin and Hamburg website tests use made-up fixtures marked `sample: true`; no real pilot results for them exist yet.
 
+## D36. GitHub Pages (owner request)
+
+- The site's base path comes from `BASE_PATH` at build time: `/` for Cloudflare Pages, `/cityplanner/` for GitHub Pages via `.github/workflows/pages.yml`. All runtime URLs are built from `import.meta.env.BASE_URL` (`web/src/paths.ts`). CI runs the e2e suite at both bases.
+
+## D37. Delhi and New York (owner request)
+
+- Delhi: box 28.31/76.89/28.77/77.57, EPSG:32643. U = Delhi Metro lines 1-9 and Airport Express, Noida Aqua Line, Rapid Metro Gurgaon. S = RRTS (Namo Bharat) only, because suburban EMU trains in OSM are single-train relations without refs.
+- New York: box 40.49/-74.28/40.93/-73.72, EPSG:32618. U = 23 NYC Subway services, without late-night, evening, weekend and express variants. S = the LIRR, Metro-North, NJ Transit, PATH and Staten Island Railway lines whose OSM relations form usable lines in the box. NYC uses `road_simplify_m` 5 (display geometry only, for the 20 MB limit) and `line_station_merge_m` 400.
+- All model parameters are Munich's values marked assumption, except `car_peak_time_factor` from the TomTom 2025 morning rush (New Delhi 1.30, New York 1.82). The four-mode model (walk, cycle, car, rail) is a poor fit for Delhi, where two-wheelers, buses and auto-rickshaws carry much of the traffic.
+- Fast evaluation takes 0.7-0.8 s (New York) and 2.2-2.3 s (Delhi) per network, against the 150 ms target, because of the zone count. Evolution there is impractical until a coarser zone grid per city is added.
+
 ## Later
 
 - Nothing recorded yet.

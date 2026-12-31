@@ -5,9 +5,11 @@ import { chooseCity, cityHref, requestedCity } from "./cities";
 import { cityBase, createDataSource, DataError, isSample, loadCityIndex } from "./data";
 import { byId, h } from "./dom";
 import { dateTime, integer, percent } from "./format";
+import { dataRoot, siteUrl } from "./paths";
 import type { Networks, Summary } from "./types";
 
-const DATA_ROOT = `${import.meta.env.BASE_URL}data`;
+const BASE = import.meta.env.BASE_URL;
+const DATA_ROOT = dataRoot(BASE);
 
 function renderRun(s: Summary): void {
   const rows: [string, string][] = [
@@ -54,7 +56,7 @@ async function start(): Promise<void> {
     if (!choice.ok) throw new Error(`There are no results for “${choice.requested}”.`);
     base = cityBase(DATA_ROOT, choice.city);
     const back = document.querySelector<HTMLAnchorElement>("a.back-link");
-    if (back) back.href = cityHref(new URL("./", location.href).href, choice.city.id);
+    if (back) back.href = cityHref(new URL(siteUrl(BASE), location.href).href, choice.city.id);
   } catch (e) {
     byId("run").replaceWith(fail({ reason: e }));
     byId("mode-split").replaceChildren(fail({ reason: e }));

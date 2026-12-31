@@ -1,0 +1,47 @@
+# City settings for Delhi (requirement 11). Model parameters are in config/delhi.yaml.
+display_name: Delhi
+
+# Study area: a lat/lon box around the metro network of the National Capital Region: most of
+# NCT Delhi (its north edge near Narela, 28.88 N, is cut) plus parts of Gurugram, Faridabad,
+# Noida, Greater Noida and Ghaziabad. It holds every Delhi Metro, Noida Metro and Rapid Metro
+# Gurgaon station with the 2 km margin (Raja Nahar Singh 28.340 N, Samaypur Badli and Majlis
+# Park in the north, Brigadier Hoshiyar Singh 76.919 E, Noida Metro Depot 77.54 E). The RRTS
+# line to Meerut is cut at the box edge.
+study_area:
+  south: 28.31
+  west: 76.89
+  north: 28.77
+  east: 77.57
+
+# Metric projection for all geometry: WGS 84 / UTM zone 43N (Delhi lies at 77.2 E).
+projection: EPSG:32643
+
+# Residents in the study area accepted by `metro validate`. Census of India 2011 (Primary
+# Census Abstract, https://censusindia.gov.in): NCT of Delhi 16,787,941; districts partly in
+# the box: Gurgaon 1,514,432, Faridabad 1,809,733, Gautam Buddha Nagar 1,648,115, Ghaziabad
+# 4,681,645 (26.4 M together, 2011). The box cuts north Delhi and most of the outer districts,
+# and the region has grown since 2011, so the bounds are wide.
+population:
+  min: 15000000
+  max: 35000000
+
+kontur:
+  hdx_package: kontur-population-india
+  file_prefix: kontur_population_IN_
+
+# OSM rail. U (evolved): Delhi Metro (DMRC lines 1-9 and the Airport Express), Noida Metro
+# Aqua Line and Rapid Metro Gurgaon, all route=subway. S (fixed): the Delhi-Meerut RRTS
+# (Namo Bharat, network RapidX, also tagged route=subway). Indian Railways EMU locals are not
+# used: OSM has only single-train relations for them (e.g. "Train 64433: Ghaziabad-New Delhi
+# Local") without line refs, and one Ring Railway relation without a ref.
+# The study-area check uses only the U networks' stations: RRTS and Meerut Metro stations
+# up to Modipuram (29.07 N) lie in the wider station box.
+osm:
+  stop_networks: "Delhi Metro|Noida Metro|Rapid Metro|RapidX"
+  subway:
+    relations: 'relation["route"="subway"]["network"~"^(Delhi Metro|Noida Metro|Rapid Metro Gurgaon)$"]'
+    refs: ["1", "2", "3", "4", "5", "6", "7", "8", "9", AEx, Aqua Line, RMGL]
+    station_networks: "Delhi Metro|Noida Metro|Rapid Metro Gurgaon"
+  sbahn:
+    relations: 'relation["route"="subway"]["network"="RapidX"]'
+    refs: [Delhi–Meerut RapidX]

@@ -14,6 +14,7 @@ import http.client
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -116,6 +117,10 @@ class OsmFilters:
     subway_relations: str  # selector for U-Bahn route relations, without the box
     sbahn_relations: str  # selector for S-Bahn route relations, without the box
     stop_networks: str  # regex on the `network` tag of station nodes
+    # Regex on the `network` tag of the station=subway nodes that the study-area check needs;
+    # None checks every station=subway node. Set where other systems tagged station=subway
+    # (fixed rail, other cities' metros) lie in the wider station box.
+    subway_station_networks: str | None = None
 
 
 def load_study_area(config_path: Path) -> Bbox:
@@ -213,13 +218,22 @@ def check_study_area(study: Bbox, points: Sequence[tuple[float, float]]) -> None
         )
 
 
-def subway_station_points(data: dict[str, Any]) -> list[tuple[float, float]]:
-    """Return (lat, lon) of every node tagged station=subway."""
+def subway_station_points(
+    data: dict[str, Any], networks: str | None = None
+) -> list[tuple[float, float]]:
+    """Return (lat, lon) of every node tagged station=subway.
+
+    With `networks`, only nodes whose `network` tag fully matches that regex are returned.
+    """
+    pattern = None if networks is None else re.compile(networks)
     points: list[tuple[float, float]] = []
     for element in data.get("elements", []):
         tags = element.get("tags", {})
-        if element.get("type") == "node" and tags.get("station") == "subway":
-            points.append((float(element["lat"]), float(element["lon"])))
+        if element.get("type") != "node" or tags.get("station") != "subway":
+            continue
+        if pattern is not None and not pattern.fullmatch(str(tags.get("network", ""))):
+            continue
+        points.append((float(element["lat"]), float(element["lon"])))
     return points
 
 
@@ -425,7 +439,7 @@ def fetch_city(
     stops = run(overpass[0], raw_dir, previous)
     stops_path = raw_dir / stops.name
     stops_data: Any = json.loads(stops_path.read_text(encoding="utf-8"))
-    check_study_area(study, subway_station_points(stops_data))
+    check_study_area(study, subway_station_points(stops_data, filters.subway_station_networks))
 
     for source in overpass[1:]:
         run(source, raw_dir, previous)

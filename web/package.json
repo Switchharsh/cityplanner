@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:subpath": "BASE_PATH=/cityplanner/ playwright test",
     "share-image": "node scripts/share-image.mjs"
   },
   "devDependencies": {

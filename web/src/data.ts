@@ -1,11 +1,10 @@
 // The one place that knows where the data files live. `${root}/cities.json` lists the
 // cities; each city's files are read from `${root}/<city path>/<file>` at runtime, and only
-// for the city the visitor chose (task 18).
+// for the city the visitor chose (task 18). The root comes from dataRoot() in paths.ts, so it
+// follows the site's base path.
 
 import { ShapeError, checkCities, checkCity, checkNetworks, checkSummary, checkTimeline, checkTraffic } from "./validate";
 import type { CityEntry, CityIndex, FirstView, Networks, Summary, Traffic } from "./types";
-
-export const DEFAULT_BASE = "/data";
 
 export const CITY_INDEX = "cities.json";
 
@@ -57,7 +56,7 @@ export interface DataSource {
   loadTraffic(): Promise<Traffic>;
 }
 
-export function createDataSource(base: string = DEFAULT_BASE, fetchFn: Fetch = (u) => fetch(u)): DataSource {
+export function createDataSource(base: string, fetchFn: Fetch = (u) => fetch(u)): DataSource {
   let traffic: Promise<Traffic> | null = null;
   return {
     base,
@@ -84,7 +83,7 @@ export function createDataSource(base: string = DEFAULT_BASE, fetchFn: Fetch = (
 }
 
 /** The city index, `${root}/cities.json`. */
-export function loadCityIndex(root: string = DEFAULT_BASE, fetchFn: Fetch = (u) => fetch(u)): Promise<CityIndex> {
+export function loadCityIndex(root: string, fetchFn: Fetch = (u) => fetch(u)): Promise<CityIndex> {
   return fetchJson(fetchFn, root, CITY_INDEX, checkCities);
 }
 

@@ -1,0 +1,68 @@
+{
+  "city": "delhi",
+  "files": [
+    {
+      "name": "kontur_population_IN_20261201.gpkg.gz",
+      "source_url": "https://geodata-eu-central-1-kontur-public.s3.amazonaws.com/kontur_datasets/kontur_population_IN_20261201.gpkg.gz",
+      "query": null,
+      "download_date": "2026-12-31T18:34:07+00:00",
+      "licence": "CC BY 4.0 (Kontur Population, via HDX)",
+      "sha256": "295749702ba6fd1f40f3d090748570ba739f0f4cbaa4cf2d5284a2f55bc59663",
+      "size_bytes": 189400723
+    },
+    {
+      "name": "osm_landuse.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"landuse\"~\"^(commercial|retail|industrial)$\"](28.31,76.89,28.77,77.57);\n  relation[\"landuse\"~\"^(commercial|retail|industrial)$\"](28.31,76.89,28.77,77.57);\n  way[\"natural\"=\"water\"](28.31,76.89,28.77,77.57);\n  relation[\"natural\"=\"water\"](28.31,76.89,28.77,77.57);\n  way[\"waterway\"=\"riverbank\"](28.31,76.89,28.77,77.57);\n  relation[\"waterway\"=\"riverbank\"](28.31,76.89,28.77,77.57);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:33:59+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "4fca12540713cc78aa0f1d1892fb756cacda80fe7462d44426ae7d05a3313e40",
+      "size_bytes": 6894037
+    },
+    {
+      "name": "osm_poi.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"office\"](28.31,76.89,28.77,77.57);\n  way[\"office\"](28.31,76.89,28.77,77.57);\n  node[\"shop\"](28.31,76.89,28.77,77.57);\n  way[\"shop\"](28.31,76.89,28.77,77.57);\n  node[\"amenity\"~\"^(school|university|hospital)$\"](28.31,76.89,28.77,77.57);\n  way[\"amenity\"~\"^(school|university|hospital)$\"](28.31,76.89,28.77,77.57);\n);\nout body center;\n",
+      "download_date": "2026-12-31T18:34:00+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "26e9881a5915aa413b1de51df5ee361887cd887ae106172db8a301bcb507e49c",
+      "size_bytes": 4352007
+    },
+    {
+      "name": "osm_rail_sbahn.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"=\"subway\"][\"network\"=\"RapidX\"](28.31,76.89,28.77,77.57);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:33:57+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "0b569f6128d2cc8c092186ed957ef120d523fa8d6b3693b3b683431a8580573d",
+      "size_bytes": 235240
+    },
+    {
+      "name": "osm_rail_subway.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"=\"subway\"][\"network\"~\"^(Delhi Metro|Noida Metro|Rapid Metro Gurgaon)$\"](28.31,76.89,28.77,77.57);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:33:56+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "f8d4342aa0abcf510db842205a310da4c36ba96fe3dafbf018c5f0c6217f71c8",
+      "size_bytes": 1218910
+    },
+    {
+      "name": "osm_roads.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)(_link)?$\"](28.31,76.89,28.77,77.57);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T18:33:55+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "a5aed7b1906b0c41d5840905d2a4fa6adf89fd6f40461e8057c7a3723f17f7a2",
+      "size_bytes": 25265078
+    },
+    {
+      "name": "osm_stops.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"station\"~\"^(subway|light_rail)$\"](28.11,76.69,28.97,77.77);\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"network\"~\"Delhi Metro|Noida Metro|Rapid Metro|RapidX\"](28.11,76.69,28.97,77.77);\n);\nout body;\n",
+      "download_date": "2026-12-31T18:33:52+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "e582c75d0b179297e935f0fd9238b46cae7d141c34f1c75cc428472ab6ed0e50",
+      "size_bytes": 423960
+    }
+  ]
+}

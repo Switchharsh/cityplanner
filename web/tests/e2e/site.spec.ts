@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { fixture, serveData, twoFrames, waitForMap, type Json } from "./fixtures";
+import { BASE, fixture, serveData, twoFrames, waitForMap, type Json } from "./fixtures";
 
 const REPORTS = resolve(import.meta.dirname, "../../../reports");
 const FIRST_VIEW_LIMIT = 5 * 1024 * 1024;
@@ -26,7 +26,7 @@ async function openFigures(page: Page): Promise<void> {
 
 test("loads with fixture data: headline, map, figures, no sample banner, no external requests", async ({ page }, info) => {
   const { requests, bytes } = await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   const summary = fixture("summary.json") as { headline: { text: string } };
   await expect(page.locator("#headline")).toHaveText(summary.headline.text);
   await waitForMap(page);
@@ -63,7 +63,7 @@ test("loads with fixture data: headline, map, figures, no sample banner, no exte
 
 test("Real / Evolved / Both switches the map without reloading", async ({ page }) => {
   await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   let loads = 0;
   page.on("load", () => loads++);
@@ -84,7 +84,7 @@ test("Real / Evolved / Both switches the map without reloading", async ({ page }
 
 test("timeline: slider and play show the champion at that generation", async ({ page }) => {
   await serveData(page, { edit: { "timeline.json": twoFrames } });
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   const label = page.locator("#gen-label");
   await expect(label).toHaveText("Generation 1 of 2");
@@ -101,7 +101,7 @@ test("timeline: slider and play show the champion at that generation", async ({ 
 
 test("a single champion disables the timeline instead of showing a dead control", async ({ page }) => {
   await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   await expect(page.locator("#play")).toBeDisabled();
   await expect(page.locator("#gen-label")).toHaveText("Generation 1 of 2");
@@ -109,7 +109,7 @@ test("a single champion disables the timeline instead of showing a dead control"
 
 test("tapping a station shows its lines and population within 750 m", async ({ page }, info) => {
   await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   const nets = fixture("networks.json") as {
     networks: { champion: { stations: { lon: number; lat: number; population_750m: number; lines: number[] }[] } };
@@ -138,7 +138,7 @@ test("tapping a station shows its lines and population within 750 m", async ({ p
 
 test("missing data shows a readable message instead of an empty map", async ({ page }) => {
   await serveData(page, { missing: ["summary.json"] });
-  await page.goto("/");
+  await page.goto("./");
   const err = page.locator("#error");
   await expect(err).toBeVisible();
   await expect(err).toContainText("summary.json could not be downloaded (HTTP 404)");
@@ -148,13 +148,13 @@ test("missing data shows a readable message instead of an empty map", async ({ p
 
 test("a file with the wrong shape shows a readable message", async ({ page }) => {
   await serveData(page, { edit: { "networks.json": (j) => delete j.networks } });
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#error")).toContainText("networks.json has an unexpected shape: networks should be an object");
 });
 
 test("sample banner only when a file says sample: true", async ({ page }) => {
   await serveData(page, { edit: { "timeline.json": (j) => (j.sample = true) } });
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#sample-banner")).toBeVisible();
   await expect(page.locator("#sample-banner")).toContainText("Sample data");
 });
@@ -175,7 +175,7 @@ test("null comparison and headline, long names: no invented text, no overflow", 
       },
     },
   });
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   await expect(page.locator("#headline")).toHaveText("Results for this run are not available yet.");
   await openFigures(page);
@@ -193,7 +193,7 @@ test("null comparison and headline, long names: no invented text, no overflow", 
 
 test("keyboard: toggle, timeline, sheet and station list are reachable", async ({ page }) => {
   await serveData(page, { edit: { "timeline.json": twoFrames } });
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
 
   const focusId = () => page.evaluate(() => {
@@ -237,7 +237,7 @@ test("keyboard: toggle, timeline, sheet and station list are reachable", async (
 test("reduced motion: nothing plays by itself", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await serveData(page, { edit: { "timeline.json": twoFrames } });
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   await expect(page.locator("#gen-label")).toHaveText("Generation 1 of 2");
   await page.locator("#gen").fill("0");
@@ -248,7 +248,7 @@ test("reduced motion: nothing plays by itself", async ({ page }) => {
 
 test("method page: limits, credits and the experiment note", async ({ page }) => {
   await serveData(page);
-  await page.goto("/method.html");
+  await page.goto("./method.html");
   await expect(page.locator("main")).toContainText("© OpenStreetMap contributors");
   await expect(page.locator("main")).toContainText("CC BY 4.0");
   await expect(page.locator(".note")).toContainText("This is an experiment, not planning advice.");
@@ -258,4 +258,22 @@ test("method page: limits, credits and the experiment note", async ({ page }) =>
   await expect(page.locator("#sample-banner")).toBeHidden();
   await page.getByRole("link", { name: "← Back to the map" }).click();
   await expect(page.locator("#headline")).not.toHaveText("Loading results…");
+});
+
+test("every page, asset, data file and link stays below the base path", async ({ page }, info) => {
+  const { requests } = await serveData(page);
+  await page.goto("./");
+  await waitForMap(page);
+  const origin = new URL(info.project.use.baseURL ?? page.url()).origin;
+  const own = requests.map((u) => new URL(u)).filter((u) => u.origin === origin);
+  expect(own.length).toBeGreaterThan(0);
+  expect(own.map((u) => u.pathname).filter((p) => !p.startsWith(BASE))).toEqual([]);
+  expect(own.some((u) => u.pathname === `${BASE}data/cities.json`)).toBe(true);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", `${BASE}share.png`);
+  const method = page.locator("a.method-link").first();
+  await expect(method).toHaveAttribute("href", `${BASE}method.html?city=munich`);
+  await method.click();
+  await expect(page).toHaveURL(new RegExp(`${BASE}method\\.html\\?city=munich$`));
+  await expect(page.locator("#run")).toContainText("logs/smoke-run");
+  await expect(page.locator("a.back-link")).toHaveAttribute("href", `${BASE}?city=munich`);
 });

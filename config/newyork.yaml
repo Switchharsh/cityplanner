@@ -1,0 +1,126 @@
+# Model parameters for New York. Every value is an assumption until it is sourced. Values are
+# Munich's (config/munich.yaml) unless a comment gives a New York source. Study area,
+# projection and rail filters are in config/cities/newyork.yaml.
+# Known limit: NYC Subway services share tracks and run express and local patterns; here
+# every service is its own line with its own headway and its relation's stops, so shared
+# trunks have overstated frequency and express skipping is only what the stop lists show.
+# Buses, ferries and walking-heavy Manhattan trips are outside the four modes. No parameter
+# here is sourced for New York except car_peak_time_factor.
+parameters:
+  trips_per_resident_peak_hour:
+    value: 0.20
+    status: assumption
+  target_mean_trip_km:
+    value: 7.0
+    status: assumption
+  theta:
+    value: 0.10
+    status: assumption
+  walk_kmh:
+    value: 4.8
+    status: assumption
+  cycle_kmh:
+    value: 15
+    status: assumption
+  car_constant_min:
+    value: 10
+    status: assumption
+  cycle_constant_min:
+    value: 5
+    status: assumption
+  car_occupancy:
+    value: 1.2
+    status: assumption
+  max_access_m:
+    value: 1200
+    status: assumption
+  station_offset_m:
+    value: 350
+    status: assumption
+  walk_detour_factor:
+    value: 1.3
+    status: assumption
+  demand_detour_factor:
+    value: 1.3
+    status: assumption
+  ubahn_speed_kmh:
+    value: 45
+    status: assumption
+  ubahn_dwell_s:
+    value: 30
+    status: assumption
+  ubahn_headway_min:
+    value: 5
+    status: assumption
+  sbahn_speed_kmh:
+    value: 60
+    status: assumption
+  sbahn_dwell_s:
+    value: 40
+    status: assumption
+  # Munich's value (10-min peak service, IG S-Bahn München), not sourced for New York. Applied
+  # to every line of the fixed system (LIRR, Metro-North, NJ Transit, PATH, Staten Island
+  # Railway); real peak headways differ per line.
+  sbahn_headway_min:
+    value: 10
+    status: assumption
+  boarding_penalty_min:
+    value: 1
+    status: assumption
+  transfer_penalty_min:
+    value: 4
+    status: assumption
+  min_station_spacing_m:
+    value: 500
+    status: assumption
+  interchange_radius_m:
+    value: 300
+    status: assumption
+  bpr_b:
+    value: 0.15
+    status: assumption
+  bpr_power:
+    value: 4
+    status: assumption
+  # Peak-hour factor on the free-flow time of every road link except zone connectors; BPR
+  # congestion applies on top. Source: TomTom Traffic Index 2025, New York, NY, morning rush
+  # hour average speed 16.5 km/h (https://www.tomtom.com/traffic-index/new-york-traffic/, read
+  # 2026) against about 30 km/h modelled free flow: 30 / 16.5 = 1.82. Same method and doubt as
+  # Munich: TomTom's trips cover the metro area and all streets; the 30 km/h is Munich's.
+  car_peak_time_factor:
+    value: 1.82
+    status: assumption
+
+# Stop names that are one interchange but carry different names in OSM (see
+# config/berlin.yaml). New York: the two directions of the 2 and 3 name the 110th Street stop
+# differently, which cut both lines in two.
+station_aliases:
+  - canonical: 110th Street–Malcolm X Plaza
+    names: ["110 St–Malcolm X Plaza", "110th St–Malcolm X Plaza"]
+
+# Road class defaults, used when a way has no usable maxspeed or lanes tag.
+# Lanes and capacity are per direction: lanes is the count in one direction, capacity is
+# vehicles per hour per lane. Speeds in km/h.
+road_classes:
+  status: assumption
+  motorway: {speed_kmh: 100, lanes: 2, capacity_per_lane_vph: 2000}
+  motorway_link: {speed_kmh: 60, lanes: 1, capacity_per_lane_vph: 1500}
+  trunk: {speed_kmh: 70, lanes: 2, capacity_per_lane_vph: 1800}
+  trunk_link: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 1200}
+  primary: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 900}
+  primary_link: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 800}
+  secondary: {speed_kmh: 50, lanes: 1, capacity_per_lane_vph: 800}
+  secondary_link: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 700}
+  tertiary: {speed_kmh: 40, lanes: 1, capacity_per_lane_vph: 600}
+  tertiary_link: {speed_kmh: 30, lanes: 1, capacity_per_lane_vph: 500}
+  connector: {speed_kmh: 30, lanes: 1, capacity_per_lane_vph: 100000}
+
+# Attraction weights. Per OSM feature for points, per hectare for land use.
+attraction_weights:
+  status: assumption
+  office: 1.0
+  shop: 1.0
+  school: 1.0
+  university: 5.0
+  hospital: 5.0
+  landuse_per_ha: 0.1

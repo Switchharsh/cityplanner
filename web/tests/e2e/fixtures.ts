@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
+import { normalizeBase } from "../../src/paths";
 
 export const FIXTURE_DIR = resolve(import.meta.dirname, "../fixtures/data");
+
+/** The site's base path in this run ("/" or e.g. "/cityplanner/"), set by playwright.config.ts. */
+export const BASE = normalizeBase(process.env.BASE_PATH);
+const DATA_PREFIX = `${BASE}data/`;
 
 export type Json = Record<string, unknown>;
 
@@ -21,7 +26,8 @@ export interface Options {
 
 /**
  * Serve the fixture folder (cities.json, munich/ smoke export, berlin/ and hamburg/ pilot
- * samples) for every /data/** request, so the tests never depend on what is in
+ * samples) for every request below `${BASE}data/`; data asked for outside the base path is
+ * not served, so a wrong absolute URL fails the test, so the tests never depend on what is in
  * web/public/data. Also records every request the page makes.
  */
 export async function serveData(page: Page, opts: Options = {}): Promise<{ requests: string[]; bytes: Map<string, number> }> {
@@ -36,8 +42,8 @@ export async function serveData(page: Page, opts: Options = {}): Promise<{ reque
       /* redirects and aborted requests have no body */
     }
   });
-  await page.route("**/data/**", async (route) => {
-    const rel = new URL(route.request().url()).pathname.replace(/^.*\/data\//, "");
+  await page.route((url) => url.pathname.startsWith(DATA_PREFIX), async (route) => {
+    const rel = new URL(route.request().url()).pathname.slice(DATA_PREFIX.length);
     const file = rel.split("/").pop() ?? "";
     if (rel.includes("..") || opts.missing?.includes(rel) || opts.missing?.includes(file)) return route.fulfill({ status: 404, body: "not found" });
     let text: string;
@@ -57,9 +63,15 @@ export async function serveData(page: Page, opts: Options = {}): Promise<{ reque
   return { requests, bytes };
 }
 
-/** Data files requested so far, as paths below /data/ (e.g. "berlin/summary.json"). */
+/**
+ * Data files requested so far, as paths below `${BASE}data/` (e.g. "berlin/summary.json").
+ * A data request outside the base path keeps its full path, so it shows up as unexpected.
+ */
 export function dataRequests(requests: string[]): string[] {
-  return requests.map((u) => new URL(u).pathname).filter((p) => p.includes("/data/")).map((p) => p.replace(/^.*\/data\//, ""));
+  return requests
+    .map((u) => new URL(u).pathname)
+    .filter((p) => p.includes("/data/"))
+    .map((p) => (p.startsWith(DATA_PREFIX) ? p.slice(DATA_PREFIX.length) : p));
 }
 
 /** A timeline with two champions: generation 0 with fewer lines, then the fixture's frame. */

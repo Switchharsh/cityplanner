@@ -53,6 +53,8 @@ jobs:
       # Builds the site and serves it with vite preview (playwright.config.ts webServer);
       # the tests serve web/tests/fixtures/data in place of web/public/data.
       - run: npm run e2e
+      # The same suite with the GitHub Pages sub-path (BASE_PATH=/cityplanner/).
+      - run: npm run e2e:subpath
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

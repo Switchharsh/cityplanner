@@ -680,6 +680,29 @@ def road_links_and_nodes(segs: Sequence[_Seg]) -> tuple[list[int], list[Link]]:
     return ids, links
 
 
+def simplify_links(links: Sequence[Link], tolerance_m: float) -> list[Link]:
+    """Links with Douglas-Peucker simplified geometry; both end points and the length stay."""
+    out: list[Link] = []
+    for lk in links:
+        coords = lk.coords
+        if len(coords) > 2:
+            line = shapely.LineString(coords).simplify(tolerance_m, preserve_topology=False)
+            coords = [(float(x), float(y)) for x, y in line.coords]
+        out.append(
+            Link(
+                lk.tail,
+                lk.head,
+                lk.length_m,
+                lk.speed_kmh,
+                lk.lanes,
+                lk.road_class,
+                lk.capacity_vph,
+                coords,
+            )
+        )
+    return out
+
+
 def connect_zones(
     zone_xy: Sequence[Point2],
     road_xy: Sequence[Point2],
@@ -884,6 +907,7 @@ def build_rail(
     box: Bbox,
     aliases: Sequence[StationAlias] = (),
     crs: str = DEFAULT_CRS,
+    line_merge_m: float | None = None,
 ) -> RailNetwork:
     """Build U-Bahn and S-Bahn lines from route relations.
 
@@ -891,6 +915,11 @@ def build_rail(
     system is one variant of a line. Stations are the members with role `stop*`, in relation
     order. Track distance is the shortest path along the relation's own ways. A straight-line
     distance is used, and counted, only when no path exists.
+
+    With `line_merge_m`, stop nodes of one name on one line (system and ref) within that
+    distance are also one station: some cities map each direction's stop position at the far
+    end of a long platform, more than STATION_MERGE_M apart. Each merged station then sits at
+    the mean position of its stop nodes.
 
     `aliases` merge stop names that the name rule cannot join. Every alias name must be the
     name of some stop on a line, else SnapshotError. A merged group with a U-Bahn stop keeps
@@ -978,6 +1007,20 @@ def build_rail(
                 pa, pb = stop_info[a], stop_info[b]
                 if math.hypot(pa.x - pb.x, pa.y - pb.y) <= STATION_MERGE_M:
                     parent[_find(parent, pos[a])] = _find(parent, pos[b])
+    if line_merge_m is not None:
+        on_line: dict[tuple[str, str, str], set[int]] = defaultdict(set)
+        for system, ref, stop_ids, _ in raw_lines:
+            for s in stop_ids:
+                name = stop_info[s].name
+                if name is not None:
+                    on_line[(system, ref, name)].add(s)
+        for group in sorted(on_line):
+            members = sorted(on_line[group])
+            for i, a in enumerate(members):
+                for b in members[i + 1 :]:
+                    pa, pb = stop_info[a], stop_info[b]
+                    if math.hypot(pa.x - pb.x, pa.y - pb.y) <= line_merge_m:
+                        parent[_find(parent, pos[a])] = _find(parent, pos[b])
     u_ids = {s for system, _, stop_ids, _ in raw_lines if system == "U" for s in stop_ids}
     present = set(by_name)
     alias_members: list[tuple[str, list[int]]] = []
@@ -1011,6 +1054,18 @@ def build_rail(
     stations: dict[int, RailStation] = {}
     dropped = 0
     unnamed = sum(1 for info in stop_info.values() if info.name is None)
+    if line_merge_m is not None:
+        # A station merged from far-apart stop positions sits at their mean position, so
+        # that each edge end stays nearest its own station.
+        members_of: dict[int, list[int]] = defaultdict(list)
+        for s in sorted(stop_info):
+            members_of[station_of[s]].append(s)
+        for s, members in members_of.items():
+            if len(members) > 1:
+                lon = float(np.mean([stop_info[m].lon for m in members]))
+                lat = float(np.mean([stop_info[m].lat for m in members]))
+                ((x, y),) = metres([(lon, lat)], crs)
+                stop_info[s] = RailStop(s, lon, lat, stop_info[s].name, x, y)
     for s in sorted(rep.values()):
         info = stop_info[s]
         if not in_box(info.lon, info.lat, box):
@@ -1198,6 +1253,8 @@ def build_snapshot(
     require_nonempty("roads (after class filter)", len(segs))
     road_ids, road_links = road_links_and_nodes(segs)
     require_nonempty("road network", len(road_ids))
+    if city.road_simplify_m is not None:
+        road_links = simplify_links(road_links, city.road_simplify_m)
     road_xy = [road_xy_map[n] for n in road_ids]
     road_lonlat = [roads.coords[n] for n in road_ids]
 
@@ -1226,6 +1283,7 @@ def build_snapshot(
         box,
         station_aliases(config),
         crs,
+        city.line_station_merge_m,
     )
     u_stations = sorted({s for line in rail.lines if line.system == "U" for s in line.stations})
     require_nonempty("U-Bahn stations", len(u_stations))

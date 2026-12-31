@@ -75,6 +75,22 @@ Connect Cloudflare Pages only after `python scripts/gate.py ready 3` passes. The
 Pages watches the repository and rebuilds after each commit, including the nightly commits of
 `web/public/data/` by `.github/workflows/evolve.yml`.
 
+The build uses the root path `/` by default. To serve the site under a sub-path, set
+`BASE_PATH` when building, for example `BASE_PATH=/cityplanner/ npm run build`; asset, data
+and page links then all start with that path.
+
+## Hosting on GitHub Pages
+
+The site is also published at <https://switchharsh.github.io/cityplanner/>.
+`.github/workflows/pages.yml` builds `web/` with `BASE_PATH=/cityplanner/` and deploys
+`web/dist` with GitHub's Pages actions. It runs after each push to `main` that changes `web/`
+or the workflow, so changes go live once their pull request is merged into `main`. It can
+also be started by hand from the Actions tab (`workflow_dispatch`).
+
+One-time setup: in the repository settings under **Pages**, set **Source** to
+**GitHub Actions**. If `web/public/data/cities.json` has not been exported yet, the build
+still succeeds and the page shows "No data to show" instead of a map.
+
 ## Data and licences
 
 - Map data © OpenStreetMap contributors, under the Open Database Licence (ODbL) 1.0.

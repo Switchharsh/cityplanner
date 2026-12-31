@@ -10,6 +10,7 @@ import { costUnits, integer, minutes, NOT_AVAILABLE, people, stationName } from 
 import { linesFC, sbahnLinesFC, sbahnStationsFC, stationsFC, trafficFC } from "./geo";
 import { headlineText, runStatus } from "./headline";
 import type { MapApi, View } from "./map";
+import { dataRoot, siteUrl } from "./paths";
 import { evolvedAt, fileNetwork, sortedFrames, frameIndexAt, type DrawNetwork, type DrawStation } from "./timeline";
 import type { CityEntry, CityIndex, FirstView, Frame } from "./types";
 
@@ -24,7 +25,8 @@ function label(r: StationRef): string {
   return r.kind === "evolved" && !r.st.name?.trim() ? `Evolved station ${r.st.id}` : stationName(r.st.name, r.st.id);
 }
 
-const DATA_ROOT = `${import.meta.env.BASE_URL}data`;
+const BASE = import.meta.env.BASE_URL;
+const DATA_ROOT = dataRoot(BASE);
 const PLAY_STEP_MS = 700;
 const EXPORT_HINT = "The page needs the result files from the latest export. Try reloading the page. If this message stays, the export may not have run yet.";
 
@@ -123,7 +125,7 @@ class CitySwitch {
   /** The Method page shows the same city. */
   private setLinks(city: CityEntry): void {
     for (const a of document.querySelectorAll<HTMLAnchorElement>("a.method-link")) {
-      a.href = cityHref(new URL("./method.html", location.href).href, city.id);
+      a.href = cityHref(new URL(siteUrl(BASE, "method.html"), location.href).href, city.id);
     }
   }
 }

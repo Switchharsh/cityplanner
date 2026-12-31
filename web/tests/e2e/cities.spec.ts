@@ -15,7 +15,7 @@ async function noSideScroll(page: Page): Promise<void> {
 
 test("first view loads the index and only the default city", async ({ page }) => {
   const { requests, bytes } = await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#headline")).toHaveText(headline("munich"));
   await waitForMap(page);
   expect(dataRequests(requests).sort()).toEqual(["cities.json", ...files("munich")].sort());
@@ -29,7 +29,7 @@ test("first view loads the index and only the default city", async ({ page }) =>
 
 test("Munich → Berlin loads only Berlin's files, changes the headline, and Back returns", async ({ page }) => {
   const { requests } = await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   const before = requests.length;
 
@@ -70,7 +70,7 @@ test("Munich → Berlin loads only Berlin's files, changes the headline, and Bac
 
 test("a shared ?city=hamburg address opens Hamburg and loads nothing else", async ({ page }) => {
   const { requests, bytes } = await serveData(page);
-  await page.goto("/?city=hamburg");
+  await page.goto("./?city=hamburg");
   await expect(page.locator("#headline")).toHaveText(headline("hamburg"));
   await waitForMap(page);
   await expect(page.locator("#city")).toHaveValue("hamburg");
@@ -81,7 +81,7 @@ test("a shared ?city=hamburg address opens Hamburg and loads nothing else", asyn
 
 test("the city switch works from the keyboard", async ({ page }) => {
   await serveData(page);
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   const seen: string[] = [];
   for (let i = 0; i < 6 && !seen.includes("city"); i++) {
@@ -98,7 +98,7 @@ test("the city switch works from the keyboard", async ({ page }) => {
 
 test("an unknown city shows a readable message with the cities that exist", async ({ page }) => {
   const { requests } = await serveData(page);
-  await page.goto("/?city=paris");
+  await page.goto("./?city=paris");
   const err = page.locator("#error");
   await expect(err).toBeVisible();
   await expect(err).toContainText("No data for “paris”");
@@ -117,7 +117,7 @@ test("an unknown city shows a readable message with the cities that exist", asyn
 
 test("a listed city whose files are missing shows the file error, and switching back recovers", async ({ page }) => {
   await serveData(page, { missing: ["hamburg/summary.json"] });
-  await page.goto("/");
+  await page.goto("./");
   await waitForMap(page);
   await page.locator("#city").selectOption("hamburg");
   await expect(page.locator("#error")).toContainText("summary.json could not be downloaded (HTTP 404)");
@@ -132,14 +132,14 @@ test("a listed city whose files are missing shows the file error, and switching 
 
 test("a missing city index shows a readable message", async ({ page }) => {
   await serveData(page, { missing: ["cities.json"] });
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#error")).toContainText("cities.json could not be downloaded (HTTP 404)");
   await expect(page.locator("#headline")).toHaveText("The results could not be loaded.");
 });
 
 test("the method page shows the run of the city in the address", async ({ page }) => {
   await serveData(page);
-  await page.goto("/method.html?city=berlin");
+  await page.goto("./method.html?city=berlin");
   await expect(page.locator("#run")).toContainText("berlin/gpu-seed-2");
   await expect(page.locator("#sample-banner")).toBeVisible();
   await page.getByRole("link", { name: "← Back to the map" }).click();
