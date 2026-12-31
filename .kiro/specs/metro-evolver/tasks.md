@@ -19,7 +19,7 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
   - _Requirements: 2.1 to 2.5_
 
 - [ ] 3. Build the city snapshot
-  - [ ] 3.1 Implement `fetch.py` with retries, caching and the manifest. If a source cannot be reached, stop and report it
+  - [x] 3.1 Implement `fetch.py` with retries, caching and the manifest. If a source cannot be reached, stop and report it
   - [ ] 3.2 Implement `snapshot.py` for zones, candidates, roads, rail and display layers
   - [ ] 3.3 Implement `metro validate`, and print station counts, line counts and snapping distances
   - _Needs: 1_
@@ -61,7 +61,7 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
 
 - [ ] 9. Implement the comparison
   - Overlap, chance level, sensitivity and headline rules
-  - Write `scripts/checkpoint-2.sh`: evolve 20 generations as a pilot, exit with an error if fitness did not fall, then evolve to 300, compare and draw the maps
+  - Write `scripts/checkpoint-2.sh`: use one worker process per CPU core (`nproc`), with one maths-library thread each; evolve 20 generations as a pilot, exit with an error if fitness did not fall, then evolve to 300, compare and draw the maps
   - _Needs: 8_
   - _Requirements: 7.1 to 7.4_
 
@@ -101,6 +101,29 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
 
 - [ ] **Checkpoint 3.** Write `reports/stage-3.md` with screenshots at both sizes, first-view download size, open issues and exact deployment steps. **Stop.**
 
+## Stage 4: GPU and more cities
+
+- [ ] 16. Score networks on the GPU
+  - [ ] 16.1 **Reference:** GPU and CPU agreement tests from design section 13, skipped with a clear message when no GPU is available
+  - [ ] 16.2 Implement `gpu.py` and `--device cpu|gpu` for `metro evolve`. First run `nvidia-smi` and a small CUDA calculation. If either fails, stop and report it: the owner must fix the driver
+  - [ ] 16.3 Time the same 5 generations on all CPU cores and on the GPU, and record both in `DECISIONS.md`. If the GPU is not at least 3 times faster at population 2,000, log a blocking issue
+  - _Needs: 15_
+  - _Requirements: 10.1 to 10.5_
+
+- [ ] 17. Add Berlin and Hamburg
+  - Move everything specific to Munich out of the code and into `config/<city>.yaml`, including the study area, map projection, population range and rail route filters. Munich's results must not change
+  - Build and validate one snapshot per city
+  - _Needs: 15_
+  - _Requirements: 11.1 to 11.3_
+
+- [ ] 18. Add the city switch and the batch run
+  - City switch on the website, loading each city's data only when chosen, tested with small pilot results
+  - Write `scripts/checkpoint-4.sh` from design section 13
+  - _Needs: 16, 17_
+  - _Requirements: 11.4 to 11.6_
+
+- [ ] **Checkpoint 4.** `gate.py run` first runs `scripts/checkpoint-4.sh` without an agent. From its output, write `reports/stage-4.md` with GPU and CPU times, the result for each city, how much the seeds differ, and anything implausible. **Stop.**
+
 ## Later, not now
 
-More cities, trams and buses, train crowding, visitors drawing their own line.
+Trams and buses, train crowding, visitors drawing their own line.

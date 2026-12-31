@@ -1,3 +1,11 @@
+# Study area: a lat/lon box. The fetch step checks that it holds every U-Bahn station
+# with a 2 km margin. Enlarging it is recorded in DECISIONS.md.
+study_area:
+  south: 48.06
+  west: 11.36
+  north: 48.29
+  east: 11.74
+
 # Model parameters for Munich. Every value is an assumption until it is sourced.
 parameters:
   trips_per_resident_peak_hour:

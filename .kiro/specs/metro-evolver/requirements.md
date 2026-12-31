@@ -19,7 +19,7 @@ The question the site answers: **given the same money, does evolution reinvent t
 
 ### Out of scope for this version
 
-Other cities, new roads, trams, buses, user-drawn lines, user accounts, a backend server, machine learning models, train crowding, tunnelling geology and land prices.
+Cities other than those in Requirement 11, new roads, trams, buses, user-drawn lines, user accounts, a backend server, machine learning models, train crowding, tunnelling geology and land prices.
 
 ## Requirement 1: City data snapshot
 
@@ -118,3 +118,24 @@ Other cities, new roads, trams, buses, user-drawn lines, user accounts, a backen
 7. THE SYSTEM SHALL load no more than 5 MB in total for the first view.
 8. THE SYSTEM SHALL include a Method page stating the assumptions, limits and data credits, and a visible note that this is an experiment and not planning advice.
 9. IF a data file fails to load THEN THE SYSTEM SHALL show a readable message instead of an empty map.
+
+## Requirement 10: GPU scoring (stage 4)
+
+**User story:** As the owner, I want evolution to use my GPU, so that I can search far more networks.
+
+1. WHERE a CUDA GPU is available THE SYSTEM SHALL score a whole population in batches on it when asked.
+2. THE SYSTEM SHALL match the CPU fast evaluation within 0.001 minutes per network.
+3. THE SYSTEM SHALL score every saved champion again on the CPU, and publish only CPU full evaluation figures.
+4. IF the GPU is requested but not usable THEN THE SYSTEM SHALL stop with a clear message and not switch to the CPU silently.
+5. THE SYSTEM SHALL keep working, and pass all other tests, on a machine without a GPU.
+
+## Requirement 11: More cities (stage 4)
+
+**User story:** As a visitor, I want to compare cities, so that I can see whether the result holds beyond Munich.
+
+1. THE SYSTEM SHALL support Munich, Berlin and Hamburg through one configuration file per city, with no city-specific code.
+2. THE SYSTEM SHALL apply the snapshot checks of Requirement 1 to every city, with a population range set per city.
+3. THE SYSTEM SHALL leave Munich's published results unchanged by the move to per-city configuration.
+4. WHEN the visitor chooses a city THE SYSTEM SHALL load that city's data and show its own headline, chosen by the rules in Requirement 7.
+5. THE SYSTEM SHALL evolve at least 5 seeds per city and show how much their results differ.
+6. THE SYSTEM SHALL keep the first view within the limit in Requirement 9.7.

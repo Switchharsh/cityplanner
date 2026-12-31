@@ -77,6 +77,37 @@
    ],
    "start_total": 3.1204369152238804,
    "by": "builder"
+  },
+  "3.1": {
+   "status": "done",
+   "builder": 1,
+   "lead": 0,
+   "fails": 0,
+   "credits": 2.493048236898839,
+   "log": [
+    {
+     "at": "2026-12-31 02:54",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 03:09",
+     "kind": "issue",
+     "text": "fetch.py rewrites manifest.json after each file with only the files done so far, so a failure partway through a rerun drops later entries and forces their redownload"
+    },
+    {
+     "at": "2026-12-31 03:09",
+     "kind": "issue",
+     "text": "DECISIONS.md D4-D10 are labelled 'stage 3'; task 3.1 belongs to stage 1"
+    },
+    {
+     "at": "2026-12-31 03:09",
+     "kind": "pass",
+     "text": "uv run ruff check . && uv run ruff format --check src tests/test_fetch.py && uv run mypy && uv run pytest -q && uv run metro fetch"
+    }
+   ],
+   "start_total": 5.500932396782753,
+   "by": "builder"
   }
  },
  "issues": [
@@ -100,6 +131,20 @@
    "text": "DECISIONS.md D3 heading says 'stage 1, task 5' but the work is task 2.2",
    "minor": true,
    "open": true
+  },
+  {
+   "id": 4,
+   "task": "3.1",
+   "text": "fetch.py rewrites manifest.json after each file with only the files done so far, so a failure partway through a rerun drops later entries and forces their redownload",
+   "minor": true,
+   "open": true
+  },
+  {
+   "id": 5,
+   "task": "3.1",
+   "text": "DECISIONS.md D4-D10 are labelled 'stage 3'; task 3.1 belongs to stage 1",
+   "minor": true,
+   "open": true
   }
  ],
  "approvals": {},
@@ -108,6 +153,7 @@
  "infra_row": 0,
  "pause_until": 0,
  "finished": [
+  true,
   true,
   true
  ],

@@ -28,7 +28,7 @@ The owner is travelling and checks in rarely, from a phone. Work independently, 
 
 - Log every known defect with `gate.py issue` when you find it. A defect noted only in a report or in `PROGRESS.md` will be forgotten.
 - It is blocking if it makes a result, number or claim wrong, or breaks a requirement. Otherwise use `--minor`. If unsure, it is blocking.
-- In an unattended run, the gate approves checkpoints 1 and 2 itself once the report is checked and no blocking issue is open. Checkpoint 3 always waits for the owner. The owner's chat may add `--unattended "their exact words"` only when the owner asks for it.
+- In an unattended run, the gate approves checkpoints 1 and 2 itself once the report is checked and no blocking issue is open. Checkpoints 3 and 4 always wait for the owner. The owner's chat may add `--unattended "their exact words"` only when the owner asks for it.
 - Never mark a blocking defect as minor to get past a checkpoint.
 - Only the owner approves a checkpoint, one at a time, after seeing its report, with `gate.py approve`. The lead and builder are blocked from it. The owner's chat may run it only when the owner's latest message approves that checkpoint, quoting their exact words.
 - List all open issues, minor ones included, at the top of each checkpoint report.
@@ -65,7 +65,7 @@ The lead runs on Sonnet, one session per task. The `builder` sub-agent runs on H
 ## Saving credits
 
 - The whole project must stay under 500 credits, and the lead's own work counts. Spending is measured from Kiro's session files.
-- Limits: 20 credits per task and 25 per session, lead and builder together. New tasks stop at 180 total in stage 1, 320 in stage 2 and 450 in stage 3. All tools stop at 480.
+- Limits: 20 credits per task and 25 per session, lead and builder together. New tasks stop at 180 total in stage 1, 320 in stage 2 and 450 in stages 3 and 4. All tools stop at 480.
 - The lead's cost grows with every step and everything it has read. Combine shell commands, never poll, and never re-read a file.
 - Do anything repeatable with a script, not an agent: downloads, processing, runs, exports and reports.
 - Before anything long or repeated, run a small pilot and check its output and cost.

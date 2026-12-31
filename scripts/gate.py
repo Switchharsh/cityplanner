@@ -53,7 +53,7 @@ LOGS = ROOT / "status/logs"
 
 # Credits. The owner's limit is 500 for the whole project.
 HARD_STOP = 480          # every tool call is blocked from here; the rest covers the step in progress
-CEILING = {1: 180, 2: 320, 3: 450}   # total project spend at which a stage can start no more tasks
+CEILING = {1: 180, 2: 320, 3: 450, 4: 450}   # total project spend at which a stage can start no more tasks
 TASK_CREDITS = 20        # per task, lead and builder together, all attempts
 SESSION_CREDITS = 25     # per session: long chats are the most expensive habit
 SESSION_MIN = 90         # minutes before `run` ends a session
@@ -76,6 +76,7 @@ SECRET_NAME = re.compile(r"(^|/)(\.env(\.(?!example$)[^/]*)?|id_(rsa|ed25519)|cr
 SECRET_TEXT = r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY"
 PROTECTED = (".git/", "status/", "STATUS.md", "scripts/gate.py", "scripts/test_gate.py", ".kiro/agents/", ".kiro/steering/")
 
+UNATTENDED_STAGES = (1, 2)   # an unattended run never approves any other checkpoint
 UNATTENDED = "(unattended, report not read by the owner) "
 
 LINE = re.compile(r"^\s*- \[[ x]\] (\d+(?:\.\d+)?)\.? (.*)")
@@ -484,7 +485,7 @@ def run(unattended=None) -> int:
             stage = next((s for s in sorted(CEILING) if str(s) not in st["approvals"]), None)
             left = [t for t, v in tasks.items() if v["stage"] == stage and rec(st, t)["status"] not in ("done", "dropped")]
             report = ROOT / f"reports/stage-{stage}.md"
-            alone = bool(unattended) and stage is not None and stage < max(CEILING)
+            alone = bool(unattended) and stage in UNATTENDED_STAGES
             if alone and stage in checked and report.exists() and not left and not blocking(st):
                 if main(["approve", str(stage), "--owner-said", UNATTENDED + unattended]):
                     return 1

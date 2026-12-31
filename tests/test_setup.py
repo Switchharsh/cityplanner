@@ -22,7 +22,10 @@ def test_config_parses_and_every_parameter_has_value_and_status() -> None:
         assert entry["status"] == "assumption", name
 
 
-@pytest.mark.parametrize("command", COMMANDS)
+STUB_COMMANDS = tuple(c for c in COMMANDS if c != "fetch")
+
+
+@pytest.mark.parametrize("command", STUB_COMMANDS)
 def test_each_cli_subcommand_reports_not_implemented(
     command: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

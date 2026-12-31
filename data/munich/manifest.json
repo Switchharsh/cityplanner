@@ -1,0 +1,68 @@
+{
+  "city": "munich",
+  "files": [
+    {
+      "name": "kontur_population_DE_20261201.gpkg.gz",
+      "source_url": "https://geodata-eu-central-1-kontur-public.s3.amazonaws.com/kontur_datasets/kontur_population_DE_20261201.gpkg.gz",
+      "query": null,
+      "download_date": "2026-12-31T02:05:33+00:00",
+      "licence": "CC BY 4.0 (Kontur Population, via HDX)",
+      "sha256": "a2b31a0a5f808176958d73f79a9d7164188cc73d9aedaca386d0b15435502f08",
+      "size_bytes": 26683529
+    },
+    {
+      "name": "osm_landuse.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"landuse\"~\"^(commercial|retail|industrial)$\"](48.06,11.36,48.29,11.74);\n  relation[\"landuse\"~\"^(commercial|retail|industrial)$\"](48.06,11.36,48.29,11.74);\n  way[\"natural\"=\"water\"](48.06,11.36,48.29,11.74);\n  relation[\"natural\"=\"water\"](48.06,11.36,48.29,11.74);\n  way[\"waterway\"=\"riverbank\"](48.06,11.36,48.29,11.74);\n  relation[\"waterway\"=\"riverbank\"](48.06,11.36,48.29,11.74);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T02:03:58+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "711769cdbbae18ea47dd2c211eebdcf30e08ef952170a8548e5633e8676bc7f1",
+      "size_bytes": 5875671
+    },
+    {
+      "name": "osm_poi.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"office\"](48.06,11.36,48.29,11.74);\n  way[\"office\"](48.06,11.36,48.29,11.74);\n  node[\"shop\"](48.06,11.36,48.29,11.74);\n  way[\"shop\"](48.06,11.36,48.29,11.74);\n  node[\"amenity\"~\"^(school|university|hospital)$\"](48.06,11.36,48.29,11.74);\n  way[\"amenity\"~\"^(school|university|hospital)$\"](48.06,11.36,48.29,11.74);\n);\nout body center;\n",
+      "download_date": "2026-12-31T02:04:24+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "61b8f89c2be1ca6d3beb41bbf76279b389b6d29c2d5a8ef00b54fc2f420de39d",
+      "size_bytes": 7982584
+    },
+    {
+      "name": "osm_rail_sbahn.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"~\"^(train|light_rail)$\"][\"ref\"~\"^S[0-9]+$\"](48.06,11.36,48.29,11.74);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T02:03:49+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "71653bb3cf5d4fc9ced33b7ec093493d67a2d4bca3a67d052e7566e72b9dcd5b",
+      "size_bytes": 4463356
+    },
+    {
+      "name": "osm_rail_subway.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\nrelation[\"route\"=\"subway\"](48.06,11.36,48.29,11.74);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T02:03:36+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "cb530721e4f58e192d288a44938e473ffc396dd5dec27d5a53cc3d4db9260def",
+      "size_bytes": 883704
+    },
+    {
+      "name": "osm_roads.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)(_link)?$\"](48.06,11.36,48.29,11.74);\n);\n(._;>;);\nout body;\n",
+      "download_date": "2026-12-31T02:03:36+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "6476818889ea9558392902520724e48bcdc4b825a92aabe66e907f57668c7e5a",
+      "size_bytes": 14802252
+    },
+    {
+      "name": "osm_stops.json",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:900];\n(\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"station\"~\"^(subway|light_rail)$\"](47.86,11.16,48.49,11.94);\n  node[\"railway\"~\"^(station|halt|stop)$\"][\"network\"~\"MVV|S-Bahn|U-Bahn\"](47.86,11.16,48.49,11.94);\n);\nout body;\n",
+      "download_date": "2026-12-31T02:03:00+00:00",
+      "licence": "ODbL 1.0 (contains OpenStreetMap data, © OpenStreetMap contributors)",
+      "sha256": "9a770f665af07c40b1bd6565dc1dbc28a6c5e8476efb1ce25787f753a8d58265",
+      "size_bytes": 96453
+    }
+  ]
+}

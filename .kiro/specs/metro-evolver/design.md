@@ -245,3 +245,21 @@ State these on the Method page:
 - Trains never fill up.
 - Costs ignore geology, rivers, buildings and land.
 - The real U-Bahn grew over decades around older constraints. The evolved one starts with a clean map and today's population, partly shaped by the real U-Bahn. That favours the evolved network on freedom and the real network on demand.
+
+## 13. GPU and more cities (stage 4)
+
+**Scoring.** `gpu.py` scores a whole population at once with PyTorch, as an optional dependency group. CI and the nightly run never install it.
+
+- Pad each network's rail graph to the same size and find all shortest times by repeated min-plus squaring, in batches that fit in GPU memory
+- Combine with access times, the frozen car times and the logit formula as batched tensor operations
+- Mutation, crossover, repair and full evaluation stay on the CPU
+
+**The CPU result is the true one.** Every champion is scored again with the CPU fast evaluation before it is saved, and all published figures come from the CPU full evaluation.
+
+**Agreement test.** Over 200 varied networks, GPU and CPU fitness differ by at most 0.001 minutes. Include networks with no rail path between some zones, a single line and the maximum number of lines.
+
+**Determinism.** The same seed must repeat on the same device. It need not match between CPU and GPU. `state.json` records the device, and a run refuses to resume on another. GPU runs use their own run folders and never replace the nightly Munich run.
+
+**Cities.** Berlin and Hamburg, because the Kontur Germany file and the U-Bahn and S-Bahn route types already cover them. Each city has its own budget from its own real U-Bahn. If one needs a different rule to work, record it in `DECISIONS.md` and state it on the Method page.
+
+**Batch run.** `scripts/checkpoint-4.sh` runs a 20-generation pilot per city and exits with an error if fitness did not fall. It then evolves Munich, Berlin and Hamburg with 5 seeds each, population 2,000 and 300 generations, compares, draws the maps and exports the website data. It can be stopped and resumed. The published champion per city is the best seed by CPU full evaluation, and the spread over all seeds is shown beside it.

@@ -1,12 +1,14 @@
 """Command-line entry point for the metro evolver.
 
-Every subcommand is a placeholder until its stage is built.
+`fetch` is implemented. Every other subcommand is a placeholder until its stage is built.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+
+from metro import fetch
 
 COMMANDS: tuple[str, ...] = (
     "fetch",
@@ -29,7 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run a subcommand. Returns 2 because no subcommand is implemented yet."""
+    """Run a subcommand. Returns 2 for placeholder subcommands."""
     args = build_parser().parse_args(argv)
+    if args.command == "fetch":
+        return fetch.run_default()
     print(f"metro {args.command}: not implemented", file=sys.stderr)
     return 2
