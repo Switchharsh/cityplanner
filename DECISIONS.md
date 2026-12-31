@@ -164,6 +164,7 @@ Numbered D1, D2, ... Numbers are never reused.
 - P1: rail uses common-lines waiting (design 4.3). Where several lines run between the same neighbouring stations, the wait is half the combined headway, 1/sum(1/h_i)/2, and the traveller boards the first train. Changing to a single line or another line set is a transfer. This also applies to shared U-Bahn sections, real or evolved.
 - P2: `sbahn_headway_min` 20 -> 10, per IG S-Bahn München Takt10. An upper bound applied to all lines, not per line.
 - P3: `car_peak_time_factor` 1.47 on the free-flow time of all non-connector road links, per TomTom Munich morning rush 20.4 km/h against about 30 km/h modelled. The area TomTom covers is uncertain.
+- Agreement test after the change (GitHub run 52992797806): Spearman rho 0.923 (threshold 0.9, was 0.976), fast max 104.3 ms.
 - Full results: baseline car 56.7%, rail 4.5%; real network car 54.5%, rail 9.7%. Fitness is not comparable with runs before this change.
 - Known limits accepted by the owner: no bus or tram, no trips within a zone, roads tertiary and above only, the three-nearest-nodes connector rule. The remaining gap to the SrV 2023 mode split is accepted.
 
