@@ -2,16 +2,16 @@
 
 Written by `scripts/gate.py`. Do not edit.
 
-Credits used: 38.3. Hard stop at 480.
+Credits used: 42.4. Hard stop at 480.
 
-- Stage 1: 9/10 tasks, tasks used 35.3, stops at 180 total, not approved
+- Stage 1: 9/10 tasks, tasks used 39.2, stops at 180 total, not approved
 - Stage 2: 0/8 tasks, tasks used 0.0, stops at 320 total, not approved
 - Stage 3: 0/4 tasks, tasks used 0.0, stops at 450 total, not approved
 - Stage 4: 0/5 tasks, tasks used 0.0, stops at 450 total, not approved
 
 Running: nothing
 
-Can start now: 6 (lead)
+Can start now: nothing
 
 ## Open issues
 
@@ -21,8 +21,10 @@ Can start now: 6 (lead)
 - 4 [minor] task 3.1: fetch.py rewrites manifest.json after each file with only the files done so far, so a failure partway through a rerun drops later entries and forces their redownload
 - 5 [minor] task 3.1: DECISIONS.md D4-D10 are labelled 'stage 3'; task 3.1 belongs to stage 1
 - 10 [minor] task 5.2: zone_times takes about 103 ms on 1000 zones (builder measurement), leaving under 50 ms of the 150 ms fast-evaluation target for the rest; check timing when evaluate.py is built
+- 12 [minor] task 6: 1847 zone pairs (58 of 375169 peak trips) have no road route in the snapshot network, so car gets zero share for them
 
 ## Failed attempts
 
 - task 6, 2026-12-31 05:18: the session ended without recording a result
 - task 6, 2026-12-31 06:48: the session ended without recording a result
+- task 6, 2026-12-31 07:12: Not passed: a PreToolUse hook blocked the lead's last command ('this command is not allowed'; it added DECISIONS D23-D25, ran ruff and mypy, then metro evaluate), so none of it ran and it was not retried. Code and tests exist (evaluate.py, tests/test_evaluate.py). Cause of earlier unrecorded sessions: full evaluation too slow for the time limits, and 20 orphaned pytest workers from an earlier attempt were loading the machine (now killed). Lead sped up road loading in roads.py (14 road tests pass); one full baseline then took 388 s, 4 iterations, fitness 18.46 min. Still to do: run METRO_SLOW=1 tests/test_evaluate.py (20 full runs, allow well over 9 min), metro evaluate, lint, D23-D25. The /tmp probe script /tmp/t.py may remain.

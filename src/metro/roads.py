@@ -145,6 +145,9 @@ def _demand_arrays(
     return origins, dests, trips
 
 
+_ROOT_BLOCK = 64  # trees loaded together, to bound memory
+
+
 class _Router:
     """All-or-nothing loading with one shortest-path tree per distinct origin.
 
@@ -187,17 +190,51 @@ class _Router:
         if not np.all(np.isfinite(dist[rows, self.demand_dest])):
             raise ValueError("a demand pair cannot reach its destination")
         flows: FloatArray = np.zeros(len(times))
-        current = self.demand_dest.copy()
-        while True:
-            active = np.flatnonzero(current != self.demand_origin)
-            if active.size == 0:
-                break
-            node = current[active]
-            prev = pred[rows[active], node].astype(np.int64)
-            pair = np.searchsorted(self.pair_keys, prev * self.n + node)
-            np.add.at(flows, cheapest[pair], self.demand_trips[active])
-            current[active] = prev
+        for start in range(0, len(self.roots), _ROOT_BLOCK):
+            block = (rows >= start) & (rows < start + _ROOT_BLOCK)
+            self._load_trees(
+                pred[start : start + _ROOT_BLOCK],
+                (rows[block] - start) * self.n + self.demand_dest[block],
+                self.demand_trips[block],
+                cheapest,
+                flows,
+            )
         return flows
+
+    def _load_trees(
+        self,
+        pred: npt.NDArray[np.int32],
+        keys: IntArray,
+        trips: FloatArray,
+        cheapest: IntArray,
+        flows: FloatArray,
+    ) -> None:
+        """Add to `flows` the trips on these shortest-path trees, one row of `pred` per tree.
+
+        `keys` is row * n + destination. Each tree node passes its trips to its parent,
+        deepest nodes first, so the cost does not grow with the number of demand pairs.
+        """
+        prev = pred.reshape(-1).astype(np.int64)
+        offset = np.repeat(np.arange(pred.shape[0]) * self.n, self.n)
+        parent = np.where(prev >= 0, offset + prev, -1)
+        # Depth of each node in its tree, by pointer doubling.
+        depth = (parent >= 0).astype(np.int64)
+        jump = parent.copy()
+        active = np.flatnonzero(jump >= 0)
+        while active.size:
+            target = jump[active]
+            depth[active] += depth[target]
+            jump[active] = jump[target]
+            active = active[jump[active] >= 0]
+        acc = np.bincount(keys, weights=trips, minlength=prev.size)
+        order = np.argsort(depth, kind="stable")
+        ends = np.cumsum(np.bincount(depth))
+        for level in range(len(ends) - 1, 0, -1):
+            nodes = order[ends[level - 1] : ends[level]]
+            np.add.at(acc, parent[nodes], acc[nodes])
+        used = np.flatnonzero((parent >= 0) & (acc > 0))
+        pair = np.searchsorted(self.pair_keys, prev[used] * self.n + used % self.n)
+        flows += np.bincount(cheapest[pair], weights=acc[used], minlength=flows.size)
 
 
 def _gap(flows: FloatArray, times: FloatArray, aon: FloatArray) -> float:

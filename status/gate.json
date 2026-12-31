@@ -257,9 +257,9 @@
   "6": {
    "status": "todo",
    "builder": 2,
-   "lead": 0,
-   "fails": 2,
-   "credits": 10.717083939635156,
+   "lead": 1,
+   "fails": 3,
+   "credits": 14.610504957877279,
    "log": [
     {
      "at": "2026-12-31 03:49",
@@ -280,10 +280,25 @@
      "at": "2026-12-31 06:48",
      "kind": "fail",
      "text": "the session ended without recording a result"
+    },
+    {
+     "at": "2026-12-31 06:49",
+     "kind": "start",
+     "text": "lead"
+    },
+    {
+     "at": "2026-12-31 07:12",
+     "kind": "issue",
+     "text": "1847 zone pairs (58 of 375169 peak trips) have no road route in the snapshot network, so car gets zero share for them"
+    },
+    {
+     "at": "2026-12-31 07:12",
+     "kind": "fail",
+     "text": "Not passed: a PreToolUse hook blocked the lead's last command ('this command is not allowed'; it added DECISIONS D23-D25, ran ruff and mypy, then metro evaluate), so none of it ran and it was not retried. Code and tests exist (evaluate.py, tests/test_evaluate.py). Cause of earlier unrecorded sessions: full evaluation too slow for the time limits, and 20 orphaned pytest workers from an earlier attempt were loading the machine (now killed). Lead sped up road loading in roads.py (14 road tests pass); one full baseline then took 388 s, 4 iterations, fitness 18.46 min. Still to do: run METRO_SLOW=1 tests/test_evaluate.py (20 full runs, allow well over 9 min), metro evaluate, lint, D23-D25. The /tmp probe script /tmp/t.py may remain."
     }
    ],
-   "start_total": 37.051046253980104,
-   "by": "builder"
+   "start_total": 38.461909696434496,
+   "by": "lead"
   }
  },
  "issues": [
@@ -368,6 +383,13 @@
    "minor": false,
    "open": false,
    "evidence": "Network no_through routes from origin copies; set by network_from_snapshot and Snapshot.to_network; shortcut test in tests/test_roads.py and to_network test; 100 tests pass"
+  },
+  {
+   "id": 12,
+   "task": "6",
+   "text": "1847 zone pairs (58 of 375169 peak trips) have no road route in the snapshot network, so car gets zero share for them",
+   "minor": true,
+   "open": true
   }
  ],
  "approvals": {},
