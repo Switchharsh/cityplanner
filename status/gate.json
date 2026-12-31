@@ -110,11 +110,11 @@
    "by": "builder"
   },
   "3.2": {
-   "status": "todo",
-   "builder": 0,
+   "status": "done",
+   "builder": 1,
    "lead": 0,
    "fails": 0,
-   "credits": 7.868422935986732,
+   "credits": 10.544389971475955,
    "log": [
     {
      "at": "2026-12-31 03:09",
@@ -150,9 +150,19 @@
      "at": "2026-12-31 03:31",
      "kind": "issue",
      "text": "Cars can take shortcuts through zone nodes over high-capacity connectors, which makes road congestion wrong. Make it impossible for a route to pass through a zone (for example separate origin and destination nodes per zone, or a no-through rule in roads.py), and add a test. Replaces issue 9"
+    },
+    {
+     "at": "2026-12-31 03:32",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 03:38",
+     "kind": "pass",
+     "text": ".venv/bin/python -m pytest -q && .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy"
     }
    ],
-   "start_total": 8.281147861807629,
+   "start_total": 20.006513595737974,
    "by": "builder"
   },
   "5.1": {
@@ -260,7 +270,8 @@
    "task": "3.2",
    "text": "Interchange broken: S-Bahn 'M\u00fcnchen Hauptbahnhof (tief)' and U-Bahn 'Hauptbahnhof' (210 m apart) are separate stations in rail.json (also check 'M\u00fcnchen Hbf Gleis 27-36', used by S7), so rail transfers there would be impossible",
    "minor": false,
-   "open": true
+   "open": false,
+   "evidence": "Alias groups in config/munich.yaml merge the three Hauptbahnhof names and the two Pasing names; rebuilt rail.json checked by test in tests/test_snapshot.py; 100 tests pass"
   },
   {
    "id": 9,
@@ -282,7 +293,8 @@
    "task": "3.2",
    "text": "Cars can take shortcuts through zone nodes over high-capacity connectors, which makes road congestion wrong. Make it impossible for a route to pass through a zone (for example separate origin and destination nodes per zone, or a no-through rule in roads.py), and add a test. Replaces issue 9",
    "minor": false,
-   "open": true
+   "open": false,
+   "evidence": "Network no_through routes from origin copies; set by network_from_snapshot and Snapshot.to_network; shortcut test in tests/test_roads.py and to_network test; 100 tests pass"
   }
  ],
  "approvals": {},
@@ -291,6 +303,7 @@
  "infra_row": 0,
  "pause_until": 0,
  "finished": [
+  true,
   true,
   true,
   true,

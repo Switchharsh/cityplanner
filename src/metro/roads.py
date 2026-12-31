@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -38,6 +39,7 @@ class Network:
         free_flow_time: Sequence[float],
         b: Sequence[float],
         power: Sequence[float],
+        no_through: Sequence[int] = (),
     ) -> None:
         if n_nodes < 1:
             raise ValueError("n_nodes must be at least 1")
@@ -58,10 +60,45 @@ class Network:
             (self.head < 0) | (self.head >= n_nodes)
         ):
             raise ValueError("node id out of range")
+        # A trip may start or end at a no-through node but never pass through it. Its outgoing
+        # links are routed from a copy of the node that has no incoming links.
+        self.no_through: IntArray = np.unique(np.asarray(no_through, dtype=np.int64))
+        if np.any((self.no_through < 0) | (self.no_through >= n_nodes)):
+            raise ValueError("no_through node id out of range")
 
     @property
     def n_links(self) -> int:
         return int(self.tail.shape[0])
+
+
+SNAPSHOT_B = 0.15
+SNAPSHOT_POWER = 4.0
+
+
+def network_from_snapshot(network_doc: Mapping[str, Any]) -> Network:
+    """Road network of snapshot.json. Nodes from `n_road_nodes` on are zone nodes, and no
+    trip may pass through them.
+
+    Each link is [tail, head, length_m, speed_kmh, lanes, road_class, capacity_vph, coords].
+    Free-flow time is length / speed, in minutes.
+    """
+    nodes = network_doc["nodes"]
+    road_nodes = int(network_doc["n_road_nodes"])
+    links = network_doc["links"]
+    length = [float(link[2]) for link in links]
+    speed = [float(link[3]) for link in links]
+    free_flow = [m / (v * 1000.0 / 60.0) for m, v in zip(length, speed, strict=True)]
+    m = len(links)
+    return Network(
+        n_nodes=len(nodes),
+        tail=[int(link[0]) for link in links],
+        head=[int(link[1]) for link in links],
+        capacity=[float(link[6]) for link in links],
+        free_flow_time=free_flow,
+        b=[SNAPSHOT_B] * m,
+        power=[SNAPSHOT_POWER] * m,
+        no_through=range(road_nodes, len(nodes)),
+    )
 
 
 @dataclass(frozen=True)
@@ -109,17 +146,26 @@ def _demand_arrays(
 
 
 class _Router:
-    """All-or-nothing loading with one shortest-path tree per distinct origin."""
+    """All-or-nothing loading with one shortest-path tree per distinct origin.
+
+    The routing graph has the network nodes plus one copy per no-through node. The copy takes
+    over the node's outgoing links and has no incoming links, so a path can leave a no-through
+    node only as a trip's origin.
+    """
 
     def __init__(self, network: Network, origins: IntArray, dests: IntArray, trips: FloatArray):
-        self.n = network.n_nodes
-        self.demand_origin = origins
+        self.n = network.n_nodes + int(network.no_through.size)
+        self.copy_of: IntArray = np.arange(network.n_nodes, dtype=np.int64)
+        self.copy_of[network.no_through] = network.n_nodes + np.arange(
+            network.no_through.size, dtype=np.int64
+        )
+        self.demand_origin = self.copy_of[origins]
         self.demand_dest = dests
         self.demand_trips = trips
-        self.roots = np.unique(origins)
-        self.root_of_demand = np.searchsorted(self.roots, origins)
+        self.roots = np.unique(self.demand_origin)
+        self.root_of_demand = np.searchsorted(self.roots, self.demand_origin)
         # Parallel links share one (tail, head) pair; the cheapest one carries the flow.
-        keys = network.tail * self.n + network.head
+        keys = self.copy_of[network.tail] * self.n + network.head
         self.pair_keys, self.pair_of_link = np.unique(keys, return_inverse=True)
         self.pair_tail = self.pair_keys // self.n
         self.pair_head = self.pair_keys % self.n

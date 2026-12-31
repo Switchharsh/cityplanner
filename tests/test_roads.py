@@ -82,3 +82,61 @@ def test_empty_demand_gives_zero_flows_and_gap() -> None:
     result = assign(network, {})
     assert np.all(result.flows == 0.0)
     assert result.gap == 0.0
+
+
+def _zone_shortcut(no_through: tuple[int, ...] = ()) -> Network:
+    # Road nodes 0 and 2 are joined by a slow direct link. Zone node 3 is joined to both by
+    # fast, high-capacity links, so 0 -> 3 -> 2 is the quickest route between them.
+    return Network(
+        n_nodes=4,
+        tail=[0, 0, 3, 3, 2],
+        head=[2, 3, 2, 0, 3],
+        capacity=[100.0, 1e6, 1e6, 1e6, 1e6],
+        free_flow_time=[10.0, 0.1, 0.1, 0.1, 0.1],
+        b=[0.15] * 5,
+        power=[4.0] * 5,
+        no_through=no_through,
+    )
+
+
+def test_shortcut_through_zone_node_carries_no_flow() -> None:
+    result = assign(_zone_shortcut(no_through=(3,)), {(0, 2): 100.0}, gap_target=1e-6)
+    assert result.flows == pytest.approx([100.0, 0.0, 0.0, 0.0, 0.0], abs=1e-6)
+
+
+def test_shortcut_is_used_without_no_through() -> None:
+    # Control: the same network without the rule routes the trip through the zone node.
+    result = assign(_zone_shortcut(), {(0, 2): 100.0}, gap_target=1e-6)
+    assert result.flows[1:3] == pytest.approx([100.0, 100.0], abs=1e-3)
+
+
+def test_trips_to_and_from_zone_node_still_route() -> None:
+    demand = {(0, 2): 100.0, (0, 3): 10.0, (3, 2): 10.0}
+    result = assign(_zone_shortcut(no_through=(3,)), demand, gap_target=1e-6)
+    assert result.flows == pytest.approx([100.0, 10.0, 10.0, 0.0, 0.0], abs=1e-6)
+
+
+def test_no_through_rejects_out_of_range_node() -> None:
+    with pytest.raises(ValueError):
+        _zone_shortcut(no_through=(4,))
+
+
+def test_network_from_snapshot_sets_zone_nodes_and_free_flow_time() -> None:
+    doc = {
+        "n_road_nodes": 2,
+        "nodes": [[11.5, 48.1], [11.6, 48.1], [11.55, 48.12], [11.56, 48.13]],
+        "links": [
+            [0, 1, 1000.0, 60.0, 1, "primary", 900.0, []],
+            [1, 2, 600.0, 36.0, 1, "primary", 900.0, []],
+            [2, 0, 500.0, 30.0, 1, "connector", 100000.0, []],
+            [3, 0, 100.0, 30.0, 1, "connector", 100000.0, []],
+        ],
+    }
+    from metro.roads import network_from_snapshot
+
+    network = network_from_snapshot(doc)
+    assert network.n_nodes == 4
+    assert list(network.no_through) == [2, 3]
+    assert network.free_flow_time == pytest.approx([1.0, 1.0, 1.0, 0.2])
+    assert network.b == pytest.approx([0.15] * 4)
+    assert network.power == pytest.approx([4.0] * 4)

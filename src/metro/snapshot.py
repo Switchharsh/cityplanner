@@ -51,6 +51,7 @@ CANDIDATE_RES = 9
 ZONE_CONNECTORS = 3
 MAX_WATER_SHARE = 0.5
 STATION_MERGE_M = 200.0
+ALIAS_MERGE_M = 500.0
 NAME_MATCH_M = 50.0
 SKIP_STATION_M = 50.0
 SIMPLIFY_M = 5.0
@@ -836,10 +837,25 @@ def _find(parent: list[int], i: int) -> int:
     return i
 
 
+@dataclass(frozen=True)
+class StationAlias:
+    """Stop names that are one interchange. The station is named `canonical`."""
+
+    canonical: str
+    names: tuple[str, ...]
+
+
+def station_aliases(config: Mapping[str, Any]) -> list[StationAlias]:
+    """Read `station_aliases` from the config: a list of {canonical, names}."""
+    groups = config.get("station_aliases") or []
+    return [StationAlias(str(g["canonical"]), tuple(str(n) for n in g["names"])) for g in groups]
+
+
 def build_rail(
     sources: Sequence[tuple[str, Osm, Sequence[str]]],
     stop_names: Osm | None,
     box: Bbox,
+    aliases: Sequence[StationAlias] = (),
 ) -> RailNetwork:
     """Build U-Bahn and S-Bahn lines from route relations.
 
@@ -847,6 +863,10 @@ def build_rail(
     system is one variant of a line. Stations are the members with role `stop*`, in relation
     order. Track distance is the shortest path along the relation's own ways. A straight-line
     distance is used, and counted, only when no path exists.
+
+    `aliases` merge stop names that the name rule cannot join. Every alias name must be the
+    name of some stop on a line, else SnapshotError. A merged group with a U-Bahn stop keeps
+    that stop's id and position.
     """
     xy: dict[int, Point2] = {}
     coords: dict[int, Point2] = {}
@@ -930,23 +950,48 @@ def build_rail(
                 pa, pb = stop_info[a], stop_info[b]
                 if math.hypot(pa.x - pb.x, pa.y - pb.y) <= STATION_MERGE_M:
                     parent[_find(parent, pos[a])] = _find(parent, pos[b])
+    u_ids = {s for system, _, stop_ids, _ in raw_lines if system == "U" for s in stop_ids}
+    present = set(by_name)
+    alias_members: list[tuple[str, list[int]]] = []
+    for alias in aliases:
+        missing = [n for n in alias.names if n not in present]
+        if missing:
+            raise SnapshotError(f"station alias {alias.canonical!r}: no stop named {missing}")
+        members = sorted(s for n in alias.names for s in by_name[n])
+        for i, a in enumerate(members):
+            for b in members[i + 1 :]:
+                pa, pb = stop_info[a], stop_info[b]
+                if math.hypot(pa.x - pb.x, pa.y - pb.y) > ALIAS_MERGE_M:
+                    raise SnapshotError(
+                        f"station alias {alias.canonical!r}: stops {a} and {b} are over "
+                        f"{ALIAS_MERGE_M:.0f} m apart"
+                    )
+                parent[_find(parent, pos[a])] = _find(parent, pos[b])
+        alias_members.append((alias.canonical, members))
+    alias_names = {_find(parent, pos[m[0]]): name for name, m in alias_members}
     rep: dict[int, int] = {}
     for s in sorted(stop_info):
         rep.setdefault(_find(parent, pos[s]), s)
+    # A group with a U-Bahn stop uses that stop's id and position.
+    for s in sorted(stop_info):
+        root = _find(parent, pos[s])
+        if root in alias_names and s in u_ids and rep[root] not in u_ids:
+            rep[root] = s
     station_of = {s: rep[_find(parent, pos[s])] for s in stop_info}
+    canonical_of = {rep[root]: name for root, name in alias_names.items()}
 
     stations: dict[int, RailStation] = {}
     dropped = 0
     unnamed = sum(1 for info in stop_info.values() if info.name is None)
-    u_stops = {s for system, _, stop_ids, _ in raw_lines if system == "U" for s in stop_ids}
     for s in sorted(rep.values()):
         info = stop_info[s]
         if not in_box(info.lon, info.lat, box):
-            if s in u_stops:
+            if s in u_ids:
                 raise SnapshotError(f"{sources[0][1].name}: U-Bahn station {s} is outside the box")
             dropped += 1
             continue
-        stations[s] = RailStation(s, info.name, info.lon, info.lat, info.x, info.y)
+        name = canonical_of.get(s, info.name)
+        stations[s] = RailStation(s, name, info.lon, info.lat, info.x, info.y)
 
     lines_by_key: dict[tuple[str, str], RailLine] = {}
     for system, ref, stop_ids, steps in raw_lines:
@@ -1033,6 +1078,7 @@ class Snapshot:
             free_flow_time=[link.free_flow_min for link in self.links],
             b=[self.b] * m,
             power=[self.power] * m,
+            no_through=range(self.n_road_nodes, len(self.node_xy)),
         )
 
 
@@ -1142,7 +1188,12 @@ def build_snapshot(
     # Rail.
     u_refs = [f"U{i}" for i in range(1, 9)]
     s_refs = [f"S{i}" for i in range(1, 9)] + ["S20"]
-    rail = build_rail([("U", subway, u_refs), ("S", sbahn, s_refs)], stops, box)
+    rail = build_rail(
+        [("U", subway, u_refs), ("S", sbahn, s_refs)],
+        stops,
+        box,
+        station_aliases(config),
+    )
     u_stations = sorted({s for line in rail.lines if line.system == "U" for s in line.stations})
     require_nonempty("U-Bahn stations", len(u_stations))
     snapped = snap_points([(rail.stations[s].x, rail.stations[s].y) for s in u_stations], cand_xy)

@@ -15,7 +15,9 @@ from metro.roads import Network
 from metro.snapshot import (
     Osm,
     RoadClass,
+    Snapshot,
     SnapshotError,
+    StationAlias,
     _Seg,
     build_candidates,
     build_rail,
@@ -216,6 +218,28 @@ def test_connectors_convert_to_network() -> None:
     assert net.n_links == len(links)
 
 
+def test_to_network_marks_exactly_the_zone_nodes_no_through() -> None:
+    road = [(0.0, 0.0), (100.0, 0.0)]
+    zones = [(50.0, 10.0), (60.0, 12.0)]
+    links = connect_zones(zones, road, len(road), RoadClass(30.0, 1, 1e5))
+    node_xy = [*road, *zones]
+    snap = Snapshot(
+        zones=[],
+        candidates=[],
+        candidate_edges=[],
+        node_lonlat=list(node_xy),
+        node_xy=node_xy,
+        n_road_nodes=len(road),
+        links=links,
+        water=[],
+        b=0.15,
+        power=4.0,
+    )
+    net = snap.to_network()
+    assert net.n_nodes == len(node_xy)
+    assert list(net.no_through) == [2, 3]
+
+
 def test_two_way_lanes_are_per_direction() -> None:
     coords = _lonlat(4)
     ways: dict[int, tuple[list[int], dict[str, str]]] = {
@@ -263,3 +287,94 @@ def test_edge_is_dropped_when_track_passes_another_station() -> None:
     assert line.stations == [1, 2, 3]
     assert {(e.a, e.b) for e in line.edges} == {(1, 2), (2, 3)}
     assert rail.skipped_edges == 1
+
+
+def _alias_osm() -> Osm:
+    # Station 1 is an S-Bahn stop 336 m from U-Bahn stop 2. Stop 3 is a separate station.
+    coords = {1: (11.5, 48.1), 2: (11.5045, 48.1), 3: (11.51, 48.1)}
+    ways: dict[int, tuple[list[int], dict[str, str]]] = {
+        100: ([2, 3], {}),
+        101: ([1, 3], {}),
+    }
+    tags = {1: {"name": "Alt Name (tief)"}, 2: {"name": "Hauptbahnhof"}, 3: {"name": "B"}}
+    relations = [
+        {
+            "id": 900,
+            "tags": {"ref": "U1", "route": "subway"},
+            "members": [{"type": "node", "ref": n, "role": "stop"} for n in (2, 3)]
+            + [{"type": "way", "ref": 100, "role": ""}],
+        },
+        {
+            "id": 901,
+            "tags": {"ref": "S1", "route": "train"},
+            "members": [{"type": "node", "ref": n, "role": "stop"} for n in (1, 3)]
+            + [{"type": "way", "ref": 101, "role": ""}],
+        },
+    ]
+    return _osm(coords, ways, node_tags=tags, relations=relations)
+
+
+_BOX = Bbox(south=48.0, west=11.0, north=48.3, east=12.0)
+
+
+def test_alias_merges_names_and_keeps_u_stop_id() -> None:
+    alias = StationAlias("Central", ("Alt Name (tief)", "Hauptbahnhof"))
+    rail = build_rail(
+        [("U", _alias_osm(), ["U1"]), ("S", _alias_osm(), ["S1"])], None, _BOX, (alias,)
+    )
+    assert sorted(rail.stations) == [2, 3]
+    assert rail.stations[2].name == "Central"
+    assert rail.stations[2].lon == pytest.approx(11.5045)
+    assert {line.ref: line.stations for line in rail.lines} == {"U1": [2, 3], "S1": [2, 3]}
+    assert rail.stations[2].lines == ["U1", "S1"]
+
+
+def test_alias_without_aliases_keeps_stations_apart() -> None:
+    rail = build_rail([("U", _alias_osm(), ["U1"]), ("S", _alias_osm(), ["S1"])], None, _BOX)
+    assert sorted(rail.stations) == [1, 2, 3]
+
+
+def test_alias_name_missing_from_data_raises() -> None:
+    alias = StationAlias("Central", ("Alt Name (tief)", "Nicht da"))
+    with pytest.raises(SnapshotError, match="Nicht da"):
+        build_rail([("S", _alias_osm(), ["S1"])], None, _BOX, (alias,))
+
+
+def test_alias_stops_too_far_apart_raise() -> None:
+    alias = StationAlias("Central", ("Alt Name (tief)", "B"))
+    with pytest.raises(SnapshotError, match="apart"):
+        build_rail([("S", _alias_osm(), ["S1"])], None, _BOX, (alias,))
+
+
+def test_rail_json_interchanges_are_one_station_with_all_lines() -> None:
+    import json
+
+    root = Path(__file__).resolve().parents[1]
+    doc = json.loads((root / "data" / "munich" / "rail.json").read_text(encoding="utf-8"))
+    groups = {
+        "München Hauptbahnhof": {
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8",
+            "U1",
+            "U2",
+            "U4",
+            "U5",
+            "U7",
+            "U8",
+        },  # fmt: skip
+        "Pasing": {"S3", "S4", "S5", "S6", "S8", "S20"},
+    }
+    old_names = {"München Hauptbahnhof (tief)", "München Hbf Gleis 27-36", "Hauptbahnhof"}
+    old_names |= {"München-Pasing"}
+    names = [s["name"] for s in doc["stations"]]
+    assert not old_names & set(names)
+    for name, lines in groups.items():
+        matches = [s for s in doc["stations"] if s["name"] == name]
+        assert len(matches) == 1, name
+        assert lines <= set(matches[0]["lines"]), name

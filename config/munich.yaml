@@ -75,6 +75,15 @@ parameters:
     value: 4
     status: assumption
 
+# Stop names that are one interchange but carry different names in OSM. Each group is
+# merged into one station named `canonical`. A group with a U-Bahn stop keeps that stop's
+# id and position. Every name must exist in the data, and the stops must lie within 500 m.
+station_aliases:
+  - canonical: München Hauptbahnhof
+    names: ["München Hauptbahnhof (tief)", "München Hbf Gleis 27-36", "Hauptbahnhof"]
+  - canonical: Pasing
+    names: ["Pasing", "München-Pasing"]
+
 # Road class defaults, used when a way has no usable maxspeed or lanes tag.
 # Lanes and capacity are per direction: lanes is the count in one direction, capacity is
 # vehicles per hour per lane. Speeds in km/h.
