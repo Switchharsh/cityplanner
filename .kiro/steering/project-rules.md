@@ -9,7 +9,7 @@ The owner is travelling and checks in rarely, from a phone. Work independently, 
 ## Scope
 
 - Build only what `tasks.md` lists for the current stage. Put other ideas in `DECISIONS.md` under "Later".
-- Stop at every checkpoint. Do not begin the next stage without approval from the owner.
+- Stop at every checkpoint. Do not begin the next stage without approval from the owner, given for that checkpoint or in advance through `gate.py run --unattended`.
 - For small choices the spec leaves open, pick the simplest option, record it in `DECISIONS.md` and carry on.
 
 ## The gate
@@ -28,6 +28,7 @@ The owner is travelling and checks in rarely, from a phone. Work independently, 
 
 - Log every known defect with `gate.py issue` when you find it. A defect noted only in a report or in `PROGRESS.md` will be forgotten.
 - It is blocking if it makes a result, number or claim wrong, or breaks a requirement. Otherwise use `--minor`. If unsure, it is blocking.
+- In an unattended run, the gate approves checkpoints 1 and 2 itself once the report is checked and no blocking issue is open. Checkpoint 3 always waits for the owner. The owner's chat may add `--unattended "their exact words"` only when the owner asks for it.
 - Never mark a blocking defect as minor to get past a checkpoint.
 - Only the owner approves a checkpoint, one at a time, after seeing its report, with `gate.py approve`. The lead and builder are blocked from it. The owner's chat may run it only when the owner's latest message approves that checkpoint, quoting their exact words.
 - List all open issues, minor ones included, at the top of each checkpoint report.

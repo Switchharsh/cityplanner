@@ -3,6 +3,7 @@
 
 The owner runs these in a terminal (agents are blocked from them):
   gate.py run                                 work through the open stage, one fresh lead session per task
+  gate.py run --unattended "the owner's words"   same, but approves checkpoints 1 and 2 itself when nothing blocks
   gate.py approve STAGE --owner-said "..."    approve one checkpoint
   gate.py budget STAGE N --owner-said "..."   change a stage's spending ceiling
   gate.py retune --note "..." --owner-said "..."   second and later retunes in a stage
@@ -30,6 +31,7 @@ State is in status/gate.json. STATUS.md and the tasks.md tick boxes are written 
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import math
@@ -73,6 +75,8 @@ MAX_FILE = 20_000_000    # bytes; larger files are never committed
 SECRET_NAME = re.compile(r"(^|/)(\.env(\.(?!example$)[^/]*)?|id_(rsa|ed25519)|credentials\.json|[^/]*\.(pem|key))$")
 SECRET_TEXT = r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY"
 PROTECTED = (".git/", "status/", "STATUS.md", "scripts/gate.py", "scripts/test_gate.py", ".kiro/agents/", ".kiro/steering/")
+
+UNATTENDED = "(unattended, report not read by the owner) "
 
 LINE = re.compile(r"^\s*- \[[ x]\] (\d+(?:\.\d+)?)\.? (.*)")
 
@@ -376,7 +380,7 @@ def brief(st, tasks, t=None, stage=None) -> str:
 
 
 def session(prompt: str, name: str) -> str:
-    """Run one lead session and return 'ok' or 'outage'."""
+    """Run one lead session and return 'ok', 'outage' or 'died'."""
     LOGS.mkdir(parents=True, exist_ok=True)
     log_file = LOGS / f"{time.strftime('%m%d-%H%M%S')}-{name}.jsonl"
     with open(log_file, "w") as f:
@@ -391,7 +395,9 @@ def session(prompt: str, name: str) -> str:
                 raise
     lines = log_file.read_text().splitlines()
     ended = any('"type":"runFinished"' in x and '"status":"success"' in x for x in lines[-5:])
-    return "outage" if not ended and OUTAGE.search("\n".join(lines[-5:])) else "ok"
+    if ended:
+        return "ok"
+    return "outage" if OUTAGE.search("\n".join(lines[-5:])) else "died"
 
 
 def git(*args):
@@ -433,8 +439,16 @@ def publish(message: str) -> None:
         print(f"NOT PUSHED, work continues and the next step retries: {str(e).strip()[-400:]}", flush=True)
 
 
-def run() -> int:
+def run(unattended=None) -> int:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    lock = open(LOGS / "run.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("STOPPED: another run is already working in this folder.")
+        return 1
     idle = outages = 0
+    checked, stale = set(), set()   # unattended: stages whose report passed a check, or needs redoing
     message = "Save work so far"
     while True:
         tasks, st = read_tasks(), load()
@@ -470,27 +484,45 @@ def run() -> int:
             stage = next((s for s in sorted(CEILING) if str(s) not in st["approvals"]), None)
             left = [t for t, v in tasks.items() if v["stage"] == stage and rec(st, t)["status"] not in ("done", "dropped")]
             report = ROOT / f"reports/stage-{stage}.md"
-            if stage is None or left or blocking(st) or report.exists() or now >= HARD_STOP:
+            alone = bool(unattended) and stage is not None and stage < max(CEILING)
+            if alone and stage in checked and report.exists() and not left and not blocking(st):
+                if main(["approve", str(stage), "--owner-said", UNATTENDED + unattended]):
+                    return 1
+                continue
+            if stage is None or left or blocking(st) or (report.exists() and not alone) or now >= HARD_STOP:
                 print(status_text(st, tasks, now))
                 print("STOPPED: " + ("everything is approved." if stage is None else
                       f"checkpoint {stage} is ready for you: read {report.relative_to(ROOT)}."
                       if report.exists() and not left and not blocking(st) else "nothing can start. See above."))
                 return 0
             script = ROOT / f"scripts/checkpoint-{stage}.sh"    # long runs cost no credits here
-            if script.exists() and subprocess.run(["bash", str(script)], cwd=ROOT).returncode:
+            redo = not report.exists() or stage in stale
+            if redo and script.exists() and subprocess.run(["bash", str(script)], cwd=ROOT).returncode:
                 print(f"STOPPED: {script.relative_to(ROOT)} failed.")
                 return 1
             prompt = f"All tasks of stage {stage} are done. Write the checkpoint {stage} report and stop.\n" + brief(st, tasks, stage=stage)
+            if alone:
+                prompt = ("The owner is asleep and nobody will read this report before the next stage starts, so you are "
+                          "the last check. If the report already exists, check it against the results and correct it. For "
+                          "anything that makes a result wrong or implausible or breaks a requirement, run `python3 "
+                          "scripts/gate.py issue TASK \"text\"` against the task that must fix it. That holds the next "
+                          "stage back. Never approve or fix anything yourself.\n") + prompt
             name, message = f"checkpoint-{stage}", f"Checkpoint {stage} report"
         print(f"{time.strftime('%H:%M')} {name}, {now:.1f} credits used so far", flush=True)
         before = STATE.read_text() if STATE.exists() else ""
         result = session(prompt, name)
+        if name.startswith("checkpoint"):
+            if blocking(load()):
+                stale.add(stage)
+            elif result == "ok" and report.exists():
+                checked.add(stage)
+                stale.discard(stage)
         outages = outages + 1 if result == "outage" else 0
         after = STATE.read_text() if STATE.exists() else ""
         if outages:
             if not load()["active"]:
                 time.sleep(60 * PAUSE_MIN * outages)
-        elif before == after and not (name.startswith("checkpoint") and report.exists()):
+        elif before == after and not (result == "ok" and name.startswith("checkpoint") and report.exists()):
             idle += 1
             if idle >= 2:
                 print("STOPPED: two sessions in a row recorded nothing. See status/logs/.")
@@ -506,6 +538,8 @@ def status_text(st, tasks, now) -> str:
         ids = [t for t, v in tasks.items() if v["stage"] == s]
         done = sum(rec(st, t)["status"] in ("done", "dropped") for t in ids)
         ok = "approved" if str(s) in st["approvals"] else "not approved"
+        if st["approvals"].get(str(s), {}).get("owner_said", "").startswith(UNATTENDED):
+            ok = "approved unattended: please read the report"
         out.append(f"- Stage {s}: {done}/{len(ids)} tasks, tasks used {sum(rec(st, t)['credits'] for t in ids):.1f}, "
                    f"stops at {ceiling(st, s):g} total, {ok}")
     out += ["", f"Running: {st['active'] or 'nothing'}", ""]
@@ -556,8 +590,9 @@ def credits(s):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for n in ("status", "run", "guard"):
+    for n in ("status", "guard"):
         sub.add_parser(n)
+    sub.add_parser("run").add_argument("--unattended", metavar="OWNER_SAID")
     c = {n: sub.add_parser(n) for n in ("start", "pass", "fail", "infra", "drop", "issue")}
     for p in c.values():
         p.add_argument("task")
@@ -582,7 +617,9 @@ def main(argv=None) -> int:
             p.add_argument("--owner-said", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "run":
-        return run()
+        if a.unattended is not None and not a.unattended.strip():
+            ap.error("--unattended needs the owner's words")
+        return run(a.unattended)
     if a.cmd == "guard":     # exit 2 blocks the call; an error in here must block too
         try:
             guard(json.load(sys.stdin))

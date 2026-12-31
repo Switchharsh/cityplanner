@@ -197,6 +197,39 @@ class Gate(unittest.TestCase):
             self.assertEqual(self.guard(command=cmd), 2, cmd)
         self.assertEqual(self.guard(command="git log --oneline; git diff"), 0)
 
+    def test_unattended(self):
+        gate = f"{sys.executable} {HERE}/gate.py"
+        done = "echo '{\"type\":\"runFinished\",\"status\":\"success\"}'\n"
+        self.fake_kiro(f"""p="${{@: -1}}"
+echo "$p" | grep -oE "Do task [0-9.]+|checkpoint [0-9] report" | head -1 >> order
+if [[ "$p" =~ Do\\ task\\ ([0-9.]+)\\ .*by\\ the\\ (builder|lead) ]]; then
+  {gate} start "${{BASH_REMATCH[1]}}" --by "${{BASH_REMATCH[2]}}" && {gate} pass "${{BASH_REMATCH[1]}}" --test true
+  [ -e bad ] && {gate} close 1 --evidence fixed && rm bad
+else
+  s=$(echo "$p" | grep -oE "checkpoint [0-9] report" | grep -oE "[0-9]"); mkdir -p reports; echo r > reports/stage-$s.md
+  [ -e once ] || {{ touch once bad; {gate} issue 6 "implausible map"; }}
+fi
+true
+""" + done)
+        p = self.run_gate("run", "--unattended", "do the other stages")
+        self.assertIn("checkpoint 3 is ready", p.stdout, p.stdout[-3000:] + p.stderr)
+        order = (self.root / "order").read_text().splitlines()
+        self.assertEqual(order.count("checkpoint 1 report"), 2)      # held back by the issue, then checked again
+        i = order.index("checkpoint 1 report")
+        self.assertEqual(order[i + 1:i + 4], ["Do task 6", "checkpoint 1 report", "Do task 7.1"])
+        st = json.loads((self.root / "status/gate.json").read_text())
+        self.assertEqual(sorted(st["approvals"]), ["1", "2"])
+        self.assertIn("approved unattended", (self.root / "STATUS.md").read_text())
+
+    def test_unattended_needs_a_finished_check(self):
+        self.stage1()
+        (self.root / "reports").mkdir()
+        (self.root / "reports/stage-1.md").write_text("old report")
+        self.fake_kiro("true")      # dies without finishing: the old report must not be approved
+        self.no("", "run", "--unattended", "go")
+        self.no("not approved", "ready", 1)
+        self.assertEqual(self.guard(command="python3 scripts/gate.py run --unattended x"), 2)
+
     def test_first_pass_check(self):
         for t in ("1", "3.1", "3.2"):
             self.do(t, fails=1)

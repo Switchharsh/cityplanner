@@ -6,7 +6,7 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
 
 ## Stage 1: Simulator
 
-- [ ] 1. Set up the project
+- [x] 1. Set up the project
   - Create the layout in design section 2, lock files, lint, type checks and `ci.yml`
   - The git repository and `.gitignore` already exist. Add to `.gitignore` where needed, and remove nothing from it
   - Create `config/munich.yaml` from design section 4.5

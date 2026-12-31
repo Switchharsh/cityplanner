@@ -1,0 +1,48 @@
+{
+ "tasks": {
+  "1": {
+   "status": "done",
+   "builder": 1,
+   "lead": 0,
+   "fails": 0,
+   "credits": 1.1526095456053067,
+   "log": [
+    {
+     "at": "2026-12-31 02:39",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 02:44",
+     "kind": "issue",
+     "text": "pyproject.toml uses PROGRESS.md as the package readme; drop the readme field or point it at a real README"
+    },
+    {
+     "at": "2026-12-31 02:45",
+     "kind": "pass",
+     "text": "uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q && cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build"
+    }
+   ],
+   "start_total": 0.2506357952238806,
+   "by": "builder"
+  }
+ },
+ "issues": [
+  {
+   "id": 1,
+   "task": "1",
+   "text": "pyproject.toml uses PROGRESS.md as the package readme; drop the readme field or point it at a real README",
+   "minor": true,
+   "open": true
+  }
+ ],
+ "approvals": {},
+ "budgets": {},
+ "retunes": [],
+ "infra_row": 0,
+ "pause_until": 0,
+ "finished": [
+  true
+ ],
+ "active": null
+}

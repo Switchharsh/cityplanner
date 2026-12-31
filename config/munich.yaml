@@ -1,0 +1,56 @@
+# Model parameters for Munich. Every value is an assumption until it is sourced.
+parameters:
+  trips_per_resident_peak_hour:
+    value: 0.20
+    status: assumption
+  target_mean_trip_km:
+    value: 7.0
+    status: assumption
+  theta:
+    value: 0.10
+    status: assumption
+  walk_kmh:
+    value: 4.8
+    status: assumption
+  cycle_kmh:
+    value: 15
+    status: assumption
+  car_constant_min:
+    value: 10
+    status: assumption
+  cycle_constant_min:
+    value: 5
+    status: assumption
+  car_occupancy:
+    value: 1.2
+    status: assumption
+  max_access_m:
+    value: 1200
+    status: assumption
+  ubahn_speed_kmh:
+    value: 45
+    status: assumption
+  ubahn_dwell_s:
+    value: 30
+    status: assumption
+  ubahn_headway_min:
+    value: 5
+    status: assumption
+  sbahn_speed_kmh:
+    value: 60
+    status: assumption
+  sbahn_dwell_s:
+    value: 40
+    status: assumption
+  sbahn_headway_min:
+    value: 20
+    status: assumption
+  boarding_penalty_min:
+    value: 1
+    status: assumption
+  transfer_penalty_min:
+    value: 4
+    status: assumption
+  min_station_spacing_m:
+    value: 500
+    status: assumption
