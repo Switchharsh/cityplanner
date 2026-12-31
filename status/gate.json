@@ -256,10 +256,10 @@
   },
   "6": {
    "status": "todo",
-   "builder": 0,
+   "builder": 1,
    "lead": 0,
-   "fails": 3,
-   "credits": 14.610504957877279,
+   "fails": 4,
+   "credits": 19.24473365439469,
    "log": [
     {
      "at": "2026-12-31 03:49",
@@ -300,10 +300,30 @@
      "at": "2026-12-31 11:12",
      "kind": "hint",
      "text": "Measured on this machine: Study loading is fast; one road loading takes about 1.1 s, and assign() needs well over 40 of them because Frank-Wolfe starts from scratch in each of the 4 mode-choice iterations. Fix: let assign() take starting flows. When car demand is averaged as dbar + (new - dbar)/k, the flows prev*(1-1/k) + all_or_nothing(new)/k are feasible for the averaged demand, so start from those. Keep the 1e-3 gap and every test tolerance. Then time one full evaluation before running the 20-network agreement test, and run that test in parallel processes with one maths thread each. It used 14.6 of its 20 credits, so do not re-explore: evaluate.py and its tests exist. DECISIONS D23-D25 still need adding."
+    },
+    {
+     "at": "2026-12-31 11:15",
+     "kind": "start",
+     "text": "builder"
+    },
+    {
+     "at": "2026-12-31 12:11",
+     "kind": "issue",
+     "text": "One full evaluation takes 300-400 s (baseline 329-395 s, against 388 s before the warm start), so the 20-network agreement test takes about 27 min"
+    },
+    {
+     "at": "2026-12-31 12:40",
+     "kind": "issue",
+     "text": "Fast-evaluation timing depends on machine load: max per network 74 ms in the builder run, 160.6 ms (over the 150 ms limit) in a gate run while other projects held load average about 26 on 24 cores; not yet measured on a GitHub runner"
+    },
+    {
+     "at": "2026-12-31 12:45",
+     "kind": "fail",
+     "text": "the session ended without recording a result"
     }
    ],
-   "start_total": 38.461909696434496,
-   "by": "lead"
+   "start_total": 42.90524545140962,
+   "by": "builder"
   }
  },
  "issues": [
@@ -393,6 +413,20 @@
    "id": 12,
    "task": "6",
    "text": "1847 zone pairs (58 of 375169 peak trips) have no road route in the snapshot network, so car gets zero share for them",
+   "minor": true,
+   "open": true
+  },
+  {
+   "id": 13,
+   "task": "6",
+   "text": "One full evaluation takes 300-400 s (baseline 329-395 s, against 388 s before the warm start), so the 20-network agreement test takes about 27 min",
+   "minor": true,
+   "open": true
+  },
+  {
+   "id": 14,
+   "task": "6",
+   "text": "Fast-evaluation timing depends on machine load: max per network 74 ms in the builder run, 160.6 ms (over the 150 ms limit) in a gate run while other projects held load average about 26 on 24 cores; not yet measured on a GitHub runner",
    "minor": true,
    "open": true
   }

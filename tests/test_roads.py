@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from metro.roads import Network, assign
+from metro.roads import Network, all_or_nothing, assign, beckmann
 
 
 def test_identical_parallel_links_split_demand_evenly() -> None:
@@ -140,3 +140,25 @@ def test_network_from_snapshot_sets_zone_nodes_and_free_flow_time() -> None:
     assert network.free_flow_time == pytest.approx([1.0, 1.0, 1.0, 0.2])
     assert network.b == pytest.approx([0.15] * 4)
     assert network.power == pytest.approx([4.0] * 4)
+
+
+def test_warm_start_reaches_same_objective_as_cold_start() -> None:
+    network = Network(
+        n_nodes=2,
+        tail=[0, 0, 0],
+        head=[1, 1, 1],
+        capacity=[100.0, 50.0, 80.0],
+        free_flow_time=[10.0, 12.0, 9.0],
+        b=[0.15] * 3,
+        power=[4.0] * 3,
+    )
+    demand = {(0, 1): 150.0}
+    cold = assign(network, demand, gap_target=1e-6)
+    # Feasible for the demand, but far from equilibrium: all trips on the first link.
+    start = all_or_nothing(network, demand, [10.0, 100.0, 100.0])
+    warm = assign(network, demand, gap_target=1e-6, initial_flows=start)
+    assert cold.gap <= 1e-6
+    assert warm.gap <= 1e-6
+    assert warm.flows.sum() == pytest.approx(150.0)
+    assert beckmann(network, warm.flows) == pytest.approx(cold.objective, rel=1e-5)
+    assert warm.objective == pytest.approx(cold.objective, rel=1e-5)

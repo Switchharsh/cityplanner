@@ -320,20 +320,43 @@ def od_times(
     return np.asarray(dist[np.ix_(rows, dest_arr)], dtype=np.float64)
 
 
+def all_or_nothing(
+    network: Network, demand: Mapping[tuple[int, int], float], times: npt.ArrayLike
+) -> FloatArray:
+    """Link flows that load every trip of `demand` on its shortest path at these link times."""
+    origins, dests, trips = _demand_arrays(network, demand)
+    if origins.size == 0:
+        return np.zeros(network.n_links)
+    router = _Router(network, origins, dests, trips)
+    return router.load(_as_flows(network, times))
+
+
 def assign(
     network: Network,
     demand: Mapping[tuple[int, int], float],
     *,
     gap_target: float = 1e-4,
     max_iterations: int = DEFAULT_MAX_ITERATIONS,
+    initial_flows: npt.ArrayLike | None = None,
 ) -> Assignment:
-    """User equilibrium link flows for demand (origin, destination) -> trips."""
+    """User equilibrium link flows for demand (origin, destination) -> trips.
+
+    `initial_flows` is an optional starting point. It must be non-negative and feasible for
+    `demand` (it carries exactly the trips of each pair). Without it, the search starts from
+    the all-or-nothing loading at free-flow times.
+    """
     origins, dests, trips = _demand_arrays(network, demand)
+    start = None if initial_flows is None else _as_flows(network, initial_flows)
+    if start is not None and (not np.all(np.isfinite(start)) or np.any(start < 0)):
+        raise ValueError("initial_flows must be finite and non-negative")
     if origins.size == 0:
         zero = np.zeros(network.n_links)
         return Assignment(zero, link_times(network, zero), 0.0, 0.0)
     router = _Router(network, origins, dests, trips)
-    flows = router.load(link_times(network, np.zeros(network.n_links)))
+    if start is None:
+        flows = router.load(link_times(network, np.zeros(network.n_links)))
+    else:
+        flows = start.copy()
     times = link_times(network, flows)
     aon = router.load(times)
     gap = _gap(flows, times, aon)

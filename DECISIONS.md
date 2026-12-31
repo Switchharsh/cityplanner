@@ -123,6 +123,23 @@ Numbered D1, D2, ... Numbers are never reused.
 - Beta is found by bisection to a mean distance within 1e-4 relative of the target, which is well inside the 2% acceptance band. Beta is bracketed by doubling from 1 per km, up to 1000 per km. Balancing fails at large beta (a synthetic test case failed from about 32 per km), and that failure is reported as "cannot be bracketed".
 - Within-zone trips are zero. A zone with production needs a different zone with attraction, or the model raises an error.
 
+## D23. Full evaluation loop (task 6)
+
+- Mode choice and road assignment repeat until the trip-weighted share of every mode changes by less than `MODE_SHARE_TOL` (1e-3). The cap is `MAX_MODE_ITERATIONS` (100). Past the cap, `full` raises an error.
+- Car demand is averaged over iterations by successive averages (`dbar += (new - dbar) / k`). Each iteration solves user equilibrium for the averaged demand to a relative gap of `ROAD_GAP_TARGET` (1e-3).
+- Each equilibrium starts from `prev * (1 - 1/k) + all_or_nothing(new demand at prev times) / k`. This start is feasible for the averaged demand. It did not give a large speed-up: one full run still takes 300 to 400 s. Real runs converge in 4 iterations, with road gaps about 9.4e-4.
+
+## D24. Fast evaluation and agreement set (task 6)
+
+- `fast` keeps the car times of the baseline's full run (`frozen_car`). It rebuilds only rail times and mode shares, with no road assignment.
+- The agreement test (`tests/test_evaluate.py`, seed 20260101) compares fast with full fitness on 20 networks: the baseline, the real network, 4 real subsets (1 to 7 of the 8 real lines) and 14 random networks. Each random network has 1 to 8 lines and stays within the real network's U-Bahn cost.
+- Result: Spearman rho 0.976 (threshold 0.9). Fast median time per network is at most 74 ms (threshold 150 ms), measured with one BLAS thread.
+
+## D25. Other modelling choices in evaluate.py (task 6)
+
+- The S-Bahn is part of every network, including the baseline. Candidates within `interchange_radius_m` of an S-Bahn station merge into it.
+- Zone pairs with no road route get zero car share. There are 1847 such pairs with trips, carrying 58.4 of 375,169 peak trips. Their car time is inf, and `shares_and_perceived_time` gives an unavailable mode weight 0.
+
 ## Later
 
 - Nothing recorded yet.

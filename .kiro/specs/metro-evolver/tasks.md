@@ -66,7 +66,8 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
   - _Requirements: 7.1 to 7.4_
 
 - [ ] 10. Export website data
-  - JSON Schemas, file size checks and schema tests
+  - The website team has already fixed the format in `../metro-web/web/schemas/`. Copy that folder to `web/schemas/` and write files that match it, with `sample` set to false. Do not change the schemas. If one cannot hold a real result, log a blocking issue
+  - File size checks and schema tests
   - _Needs: 9_
   - _Requirements: 7.5, 9.7_
 
@@ -79,24 +80,15 @@ The tick boxes are written by `scripts/gate.py`. `_Needs_` lists the tasks that 
 
 ## Stage 3: Website
 
-- [ ] 12. Build the map screen
-  - Map, network switch, headline, comparison figures, traffic toggle and station details
+- [ ] 12. Bring in the website
+  - Another team built it in `../metro-web`. Run `python3 scripts/import_web.py`, which copies it into `web/`. If it says the website is not finished, record `gate.py infra` with that message and stop
+  - Run it on the real exported data and fix what the sample data hid: scale, labels, long names, empty values and the headline. No sample banner may show
   - _Needs: 10_
-  - _Requirements: 9.1, 9.2, 9.4, 9.5, 9.9_
-
-- [ ] 13. Build the timeline
-  - Scrubbing, play and pause, keyboard control and reduced motion
-  - _Needs: 12_
-  - _Requirements: 9.3, 9.6_
-
-- [ ] 14. Write the Method page
-  - Assumptions read from the configuration file, limits from design section 12, data credits
-  - _Needs: 12_
-  - _Requirements: 9.8_
+  - _Requirements: 9.1 to 9.9_
 
 - [ ] 15. Test and prepare for launch
   - Playwright at both sizes, README, Cloudflare Pages settings and a share image made from the real result
-  - _Needs: 13, 14_
+  - _Needs: 12_
   - _Requirements: 9.1 to 9.9_
 
 - [ ] **Checkpoint 3.** Write `reports/stage-3.md` with screenshots at both sizes, first-view download size, open issues and exact deployment steps. **Stop.**

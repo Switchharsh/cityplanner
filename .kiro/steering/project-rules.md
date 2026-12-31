@@ -65,7 +65,7 @@ The lead runs on Sonnet, one session per task. The `builder` sub-agent runs on H
 ## Saving credits
 
 - The whole project must stay under 500 credits, and the lead's own work counts. Spending is measured from Kiro's session files.
-- Limits: 20 credits per task and 25 per session, lead and builder together. New tasks stop at 180 total in stage 1, 320 in stage 2 and 450 in stages 3 and 4. All tools stop at 480.
+- Limits: 20 credits per task and 25 per session, lead and builder together. New tasks stop at 180 total in stage 1, 300 in stage 2 and 380 in stages 3 and 4. All tools stop at 400. The website team in `../metro-web` has the other 80.
 - The lead's cost grows with every step and everything it has read. Combine shell commands, never poll, and never re-read a file.
 - Do anything repeatable with a script, not an agent: downloads, processing, runs, exports and reports.
 - Before anything long or repeated, run a small pilot and check its output and cost.

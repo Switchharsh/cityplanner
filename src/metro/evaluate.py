@@ -27,7 +27,7 @@ from metro.cost import NetworkCost, network_cost
 from metro.demand import estimate_demand
 from metro.modes import shares_and_perceived_time
 from metro.rail import RailLine, access_times, station_times, zone_times
-from metro.roads import Network, assign, network_from_snapshot, od_times
+from metro.roads import Assignment, Network, all_or_nothing, assign, network_from_snapshot, od_times
 from metro.snapshot import load_config, metres, param
 
 FloatArray = npt.NDArray[np.float64]
@@ -431,11 +431,24 @@ class Evaluator:
         sh, _ = self._evaluate_modes(car, rail)
         mask = st.trips > 0
         dbar: FloatArray | None = None
+        prev: Assignment | None = None
         change = float("inf")
         for k in range(1, MAX_MODE_ITERATIONS + 1):
             vehicles = st.trips * sh["car"] / self.p["car_occupancy"]
             dbar = vehicles if dbar is None else dbar + (vehicles - dbar) / k
-            ass = assign(net, _od_demand(st.zone_nodes, dbar), gap_target=ROAD_GAP_TARGET)
+            start = None
+            if prev is not None:
+                # Feasible for the averaged demand by linearity: the previous equilibrium
+                # carries (k-1)/k of it, and the new demand loaded at previous times carries 1/k.
+                loaded = all_or_nothing(net, _od_demand(st.zone_nodes, vehicles), prev.times)
+                start = prev.flows * (1.0 - 1.0 / k) + loaded / k
+            ass = assign(
+                net,
+                _od_demand(st.zone_nodes, dbar),
+                gap_target=ROAD_GAP_TARGET,
+                initial_flows=start,
+            )
+            prev = ass
             car_new = od_times(net, ass.times, st.zone_nodes, st.zone_nodes)
             sh_new, w_new = self._evaluate_modes(car_new, rail)
             old_total = self._aggregate(sh)
